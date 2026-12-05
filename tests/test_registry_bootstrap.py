@@ -1425,16 +1425,19 @@ class RegistryWorkspaceOverrideTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            with patch("scripts.registry.run") as run_mock, \\
-                 patch("scripts.registry.verify_backend_artifact"), \\
-                 patch("scripts.registry.expected_frontend_variants", return_value={"core", "tui"}):
-                verify_workspace(
-                    Path("registry"),
-                    "tui",
-                    target,
-                    developer_source_components=False,
-                    workspace=workspace,
-                )
+            with patch("scripts.registry.run") as run_mock:
+                with patch("scripts.registry.verify_backend_artifact"):
+                    with patch(
+                        "scripts.registry.expected_frontend_variants",
+                        return_value={"core", "tui"},
+                    ):
+                        verify_workspace(
+                            Path("registry"),
+                            "tui",
+                            target,
+                            developer_source_components=False,
+                            workspace=workspace,
+                        )
 
             run_mock.assert_called_once_with([
                 "registry", "manifest", "verify", "--input", str(manifest)
