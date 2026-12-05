@@ -1,24 +1,46 @@
-# Live audit correction — 2026-11-16 (immutable product Catalog; no API discovery)
+# Current integration status — 2026-12-06 (PR #149 candidate)
 
-**Authoritative state: DEVELOPMENT — NOT PRODUCT READY.** This correction supersedes earlier snapshots below for the current CDIN PR #149 bootstrap and CI failure diagnosis. Registry publication, successful SDK workflows and green component CI do not themselves prove CDIN product acceptance.
+**Product state: DEVELOPMENT — NOT PRODUCT READY.** This document distinguishes the artifact-first consumer candidate from `main`; the stable application-release boundary remains CDIN #111.
 
-## Verified root cause
+## Exact PR #149 consumer candidate
 
-The failing exact-head CI and Product Acceptance jobs all reached the Registry `prepare` command and failed with `GITHUB_RATE_LIMIT_EXHAUSTED` while enumerating component Releases from `api.github.com`. The same failure appeared across Windows and macOS, both TUI and GUI-SDL, before the component build began. This was not an SDL3 SDK or compiler failure. CDIN's Product Definitions already pin exact component versions, so dynamically enumerating every component Release was unnecessary work and made each native matrix job depend on a shared cross-repository API quota.
+- PR [#149](https://github.com/cdin-editor/cdin/pull/149) is open on branch `fix/registry-consumer-pin-dev-0.2.0-dev.3`, exact observed head `d86d9cbb72b95a54394ec98617023e2add9b17d4`, based on merged `main` commit `dc9d6314a8424ef9b1247cbc50af1af11f4e8ba5`. It is not merged; ordinary `main` remains on its previous dependency selection until this PR is accepted.
+- Registry stable `v1.0.1` is published and pinned at tag-resolved commit `ed7c8fbe5513b6b0d6eb76d31191c696b98f8d27`; descriptor SHA-256 `c37a1902afe6d41291b0f29d6970408d70dae239881307533673ceaf85634403`.
+- The candidate selects Kernel `v1.2.3` (ABI 1.1.0/logger 0.1.0), Runtime `v1.0.0`, Backend `v1.2.2`, Frontend Core/TUI/GUI-SDL `v1.2.2`, and the immutable SDL3 SDK `sdl3-sdk-v3.4.16`. SDL3 is declared only by GUI-SDL; TUI does not download or stage it.
+- CDIN owns a small, static Registry `entries` Product Catalog with six immutable Release Metadata URLs/digests. `deps.lock` pins `registry/catalog-index.json` at SHA-256 `16384288f38191a069f9837d178a3cbeed6c1c5dde91d6c5ae71928ccea4f224`. This is an accepted Spec-compatible Catalog mode; the product Catalog is not copied from the Registry checkout and does not use dynamic `release_sources`.
+- The two stale architecture boundary tests were updated to assert this exact ownership/pin model in PR #149. The unused `os` import flagged by Code Quality in `tests/test_sdl3_artifact.py` was removed. No unresolved inline review threads remained at the last review-thread check.
 
-## Corrected product input model
+## Exact-head verification
 
-- CDIN owns `registry/catalog-index.json`, a static Registry `entries` Catalog containing six immutable Release Metadata assets: Backend 1.2.2, Frontend Core/TUI/GUI-SDL 1.2.2, Kernel 1.2.3 and Runtime 1.0.0.
-- Each entry uses a canonical public Release download URL and the GitHub-published SHA-256 digest for that exact metadata asset.
-- `deps.lock` pins the Catalog path and its exact 1,902-byte SHA-256 (`16384288f38191a069f9837d178a3cbeed6c1c5dde91d6c5ae71928ccea4f224`). `scripts/registry.py` verifies the pin and rejects dynamic `release_sources` inputs before running Registry.
-- CI, sanitizers and Product Acceptance no longer need `CDIN_GITHUB_READ_TOKEN` / `REGISTRY_GITHUB_API_TOKEN`; normal product resolution makes no cross-repository Release-discovery API calls. Metadata downloads and package artifacts still undergo digest, size, target and safe-extraction checks.
-- The Registry v1.0.1 executable bundle remains pinned and its generic Catalog/descriptor remains integrity-checked by the bootstrap, but the CDIN product resolver receives the separately pinned CDIN Catalog.
+| Workflow | Run | Result at this checkpoint |
+|---|---|---|
+| Product Acceptance | [47571266616](https://github.com/cdin-editor/cdin/actions/runs/47571266616) | **10/10 installed-product jobs passed** |
+| SDL3 SDK | [47571266640](https://github.com/cdin-editor/cdin/actions/runs/47571266640) | **5/5 target jobs passed** |
+| Native CI + ASan/UBSan/leak | [47571266639](https://github.com/cdin-editor/cdin/actions/runs/47571266639) | **8/11 passed; 3 GUI-SDL jobs queued** |
 
-## Current acceptance boundary
+The successful Product Acceptance matrix proves the exact candidate can use the pinned artifact-first consumer defaults, reject developer-source residue, package and validate extracted installed products on the ten target/profile combinations. It does not prove supported interactive UX, Unicode rendering or Stable release readiness. The 3 queued native GUI-SDL jobs are not counted as passes; the CI result must be rechecked after they complete.
 
-The next exact-head CI, sanitizer and ten-way Product Acceptance runs must pass against this static Catalog before PR #149 can be considered merge-ready. The prior failed run IDs are historical evidence of the eliminated dynamic-discovery failure and must not be counted as current results. Continue to keep #111/#118 product gates separate: live IME/PaneTree, Unicode shaping/bidi (including Persian/Arabic), interactive launch/input, lifecycle/recovery, performance/soak, security and distribution acceptance remain outstanding.
+## Specification baseline
 
-**No CDIN `v1.0.0` Stable tag or Release is authorized by install/build checks alone.**
+The latest stable specification is **CDIN Spec 1.5.0** (2026-11-10), with Registry Data Contract 1.4.0 and accepted ADR-0022 (generic Registry ownership), ADR-0023 (IME Composition), ADR-0024 (PaneTree Splitter Resize) and ADR-0028 (GitHub Release metadata discovery). Spec 1.5.0 is the normative baseline; older 1.4.0 references in the historical records below are snapshots, not current version claims.
+
+The architecture remains:
+- Kernel owns canonical document bytes, edits, versions, snapshots and undo/redo.
+- Runtime owns Lua policy, commands, keymaps, semantic UI state and extensions.
+- Backend owns sessions, Runtime hosting, OS services and Frontend Protocol coordination.
+- Frontend owns input adapters, layout, presentation and rendering.
+- CDIN owns Product Definitions, composition, product integration, builds, packaging and launch.
+- Registry is a build-time delivery-plane tool; it is neither a runtime dependency nor the owner of CDIN product integration.
+
+## Remaining product acceptance gates
+
+- [CDIN #111](https://github.com/cdin-editor/cdin/issues/111) remains the parent release gate: complete interactive TUI/GUI-SDL behavior, production Unicode shaping/font fallback/grapheme mapping/BiDi and Persian/Arabic support, lifecycle/recovery, performance/soak, security, and install/upgrade/rollback/uninstall/distribution.
+- [CDIN #118](https://github.com/cdin-editor/cdin/issues/118) remains NOT ACCEPTED. PR [#153](https://github.com/cdin-editor/cdin/pull/153) adds live IME preedit/cancel and exact UTF-8 commit tests plus PaneTree stale/unknown/Observer-rejection tests. A successful real splitter resize still depends on a public Runtime split-creation path tracked in [Runtime #31](https://github.com/cdin-editor/runtime/issues/31). Production adapters must keep both optional capabilities unadvertised until the complete matrix passes.
+- [CDIN #121](https://github.com/cdin-editor/cdin/issues/121), [#122](https://github.com/cdin-editor/cdin/issues/122), and [#124](https://github.com/cdin-editor/cdin/issues/124) are implemented in the PR #149 candidate but should remain open until its full exact-head CI passes, it is merged, and the issue-specific evidence is recorded.
+- Runtime [#16](https://github.com/cdin-editor/runtime/issues/16), Backend [#35](https://github.com/cdin-editor/backend/issues/35), and Frontend [#40](https://github.com/cdin-editor/frontend/issues/40) remain downstream clean-consumer acceptance gates.
+- Frontend [#15](https://github.com/cdin-editor/frontend/issues/15) still owns the missing GUI-SDL production-rendering phases; CDIN must not duplicate renderer/shaper implementation in the Composition Root.
+
+**Release decision:** do not create or publish CDIN `v1.0.0` Stable until #111 and every dependent product capability, target/profile, security, recovery and distribution gate has passed. A green install matrix and published component packages are necessary, not sufficient.
 
 ---
 
