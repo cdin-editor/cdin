@@ -49,6 +49,7 @@ from scripts.registry import (
     verify_backend_artifact,
     verify_product_catalog,
     expected_frontend_variants,
+    verify_workspace,
 )
 from scripts.smoke_support import resolve_runtime_root
 import scripts.smoke_support as smoke_support
@@ -1368,6 +1369,77 @@ class RegistryArtifactConsumerValidationTests(unittest.TestCase):
             verify_frontend_artifact(
                 self.workspace, target, ("frontend", variant), component
             )
+
+
+
+class RegistryWorkspaceOverrideTests(unittest.TestCase):
+    def test_verifier_uses_explicit_workspace_instead_of_profile_default(self) -> None:
+        target = {"os": "linux", "architecture": "x86_64", "abi": "gnu-glibc-2.39"}
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "configured-registry-workspace"
+            workspace.mkdir()
+            components = [
+                {
+                    "component_id": "runtime",
+                    "variant": "default",
+                    "version": "1.0.0",
+                    "delivery": "artifact",
+                    "selected_artifact": {
+                        "kind": "runtime-module-archive",
+                        "workspace_path": "components/runtime/default/package",
+                    },
+                },
+                {
+                    "component_id": "backend",
+                    "variant": "default",
+                    "version": "1.2.2",
+                    "delivery": "artifact",
+                    "selected_artifact": {
+                        "kind": "native-development-package",
+                        "workspace_path": "components/backend/default/package",
+                    },
+                },
+                *[
+                    {
+                        "component_id": "frontend",
+                        "variant": variant,
+                        "version": "1.2.2",
+                        "delivery": "artifact",
+                        "selected_artifact": {
+                            "kind": "native-development-package",
+                            "workspace_path": f"components/frontend/{variant}/package",
+                        },
+                    }
+                    for variant in ("core", "tui")
+                ],
+            ]
+            for relative in (
+                "components/runtime/default/package",
+                "components/frontend/core/package",
+                "components/frontend/tui/package",
+            ):
+                (workspace / relative).mkdir(parents=True)
+            manifest = workspace / "registry-manifest.json"
+            manifest.write_text(
+                json.dumps({"components": components}),
+                encoding="utf-8",
+            )
+
+            with patch("scripts.registry.run") as run_mock, \\
+                 patch("scripts.registry.verify_backend_artifact"), \\
+                 patch("scripts.registry.expected_frontend_variants", return_value={"core", "tui"}):
+                verify_workspace(
+                    Path("registry"),
+                    "tui",
+                    target,
+                    developer_source_components=False,
+                    workspace=workspace,
+                )
+
+            run_mock.assert_called_once_with([
+                "registry", "manifest", "verify", "--input", str(manifest)
+            ])
+
 
 
 if __name__ == "__main__":
