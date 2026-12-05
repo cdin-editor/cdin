@@ -1407,6 +1407,7 @@ class RegistryWorkspaceOverrideTests(unittest.TestCase):
                         "delivery": "artifact",
                         "selected_artifact": {
                             "kind": "native-development-package",
+                            "target": target,
                             "workspace_path": f"components/frontend/{variant}/package",
                         },
                     }
