@@ -117,6 +117,20 @@ class NativeProductMatrixTests(unittest.TestCase):
                 self.assertNotIn("CDIN_GITHUB_READ_TOKEN", content)
                 self.assertNotIn("Verify Registry Release discovery token", content)
 
+
+    def test_registry_manifest_verifier_receives_the_configured_workspace(self) -> None:
+        cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+        registry = (ROOT / "scripts" / "registry.py").read_text(encoding="utf-8")
+        self.assertIn('--workspace "${CDIN_REGISTRY_WORKSPACE}"', cmake)
+        self.assertIn('parser.add_argument("--workspace", type=Path, default=None', registry)
+        self.assertIn('workspace=args.workspace', registry)
+
+    def test_agent_credentials_match_the_static_catalog_bootstrap(self) -> None:
+        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertNotIn("CDIN_GITHUB_READ_TOKEN", agents)
+        self.assertIn("does not perform cross-repository Release/tag REST API discovery", agents)
+
+
     def test_matrix_artifacts_are_unique_per_target_and_profile(self) -> None:
         for artifact in (
             "cdin-headless-benchmark",
