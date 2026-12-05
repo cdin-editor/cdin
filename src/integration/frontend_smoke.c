@@ -1029,7 +1029,6 @@ static int cdin_frontend_capability_smoke(
                 cdin_backend_status_name(transport->duplicate_ime_commit_status));
 
     line_length = 0u;
-    memset(line_bytes, 0, sizeof(line_bytes));
     {
         cdin_frontend_protocol_status read_status =
             cdin_frontend_session_request_lines(
