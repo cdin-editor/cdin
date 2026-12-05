@@ -61,6 +61,10 @@ typedef struct cdin_inproc_transport {
     size_t outgoing_message_index;
     cdin_frontend_protocol_message_type outgoing_message_type;
     int outgoing_waiting_ack;
+    int expect_duplicate_ime_commit;
+    int duplicate_ime_commit_rejected;
+    uint64_t expected_duplicate_composition_id;
+    cdin_backend_status duplicate_ime_commit_status;
 } cdin_inproc_transport;
 
 int cdin_frontend_extensions_load(cdin_backend *backend,
@@ -125,7 +129,26 @@ static int process_inbound_frame(cdin_inproc_transport *transport)
     if (transport->outgoing_waiting_ack && inbound.type != CDIN_FRONTEND_PROTOCOL_ACK) return -1;
     status = cdin_backend_frontend_receive(
         transport->frontend, transport->incoming, transport->incoming_expected);
-    if (status != CDIN_BACKEND_OK) return -1;
+    if (status != CDIN_BACKEND_OK) {
+        uint64_t composition_id = 0u;
+        if (transport->expect_duplicate_ime_commit &&
+            inbound.type == CDIN_FRONTEND_PROTOCOL_INPUT_TEXT &&
+            cdin_frontend_protocol_payload_get_uint(
+                inbound.payload, inbound.payload_length, "composition_id",
+                &composition_id) == CDIN_FRONTEND_PROTOCOL_OK &&
+            composition_id == transport->expected_duplicate_composition_id) {
+            /* A duplicate commit is expected to be rejected by Backend's
+             * protocol-state validator. Consume this one negative response so
+             * the in-process frame parser remains synchronized for the
+             * subsequent read-only document verification. All other failures
+             * remain hard transport errors. */
+            transport->expect_duplicate_ime_commit = 0;
+            transport->duplicate_ime_commit_rejected = 1;
+            transport->duplicate_ime_commit_status = status;
+            return 0;
+        }
+        return -1;
+    }
     status = cdin_backend_pump(transport->backend, 64u, &processed);
     if (status != CDIN_BACKEND_OK) return -1;
     if (transport->outgoing_waiting_ack) {
@@ -985,20 +1008,24 @@ static int cdin_frontend_capability_smoke(
 
     /* Reusing the same composition ID must not apply the committed bytes a
      * second time. The backend rejects a duplicate composition-tagged input. */
+    transport->expect_duplicate_ime_commit = 1;
+    transport->duplicate_ime_commit_rejected = 0;
+    transport->expected_duplicate_composition_id = composition_id;
+    transport->duplicate_ime_commit_status = CDIN_BACKEND_OK;
     status = cdin_frontend_session_ime_commit(
         session, composition_id, committed_text, sizeof(committed_text));
-    MMLLOG_INFO(log->logger, "IME duplicate commit send result=%s",
-                cdin_frontend_protocol_status_name(status));
-    if (status == CDIN_FRONTEND_PROTOCOL_OK) {
-        MMLLOG_INFO(log->logger,
-                    "IME duplicate commit was accepted by the transport; verify server-side idempotency");
-    } else if (status != CDIN_FRONTEND_PROTOCOL_INVALID_ARGUMENT &&
-               status != CDIN_FRONTEND_PROTOCOL_INVALID_STATE &&
-               status != CDIN_FRONTEND_PROTOCOL_IO_ERROR) {
-        MMLLOG_ERROR(log->logger, "IME duplicate commit failed with unexpected status=%s",
-                     cdin_frontend_protocol_status_name(status));
+    if (status != CDIN_FRONTEND_PROTOCOL_OK ||
+        transport->expect_duplicate_ime_commit != 0 ||
+        transport->duplicate_ime_commit_rejected == 0) {
+        MMLLOG_ERROR(log->logger,
+            "IME duplicate commit was not rejected by Backend: send=%s rejected=%d pending=%d",
+            cdin_frontend_protocol_status_name(status),
+            transport->duplicate_ime_commit_rejected,
+            transport->expect_duplicate_ime_commit);
         return -1;
     }
+    MMLLOG_INFO(log->logger, "IME duplicate commit rejected by Backend status=%s",
+                cdin_backend_status_name(transport->duplicate_ime_commit_status));
 
     line_length = 0u;
     memset(line_bytes, 0, sizeof(line_bytes));
