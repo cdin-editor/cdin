@@ -374,8 +374,10 @@ def verify_workspace(
     target: dict[str, str],
     *,
     developer_source_components: bool,
+    workspace: Path | None = None,
 ) -> None:
-    _, workspace, _ = paths(profile)
+    if workspace is None:
+        _, workspace, _ = paths(profile)
     manifest_path = workspace / "registry-manifest.json"
     if not manifest_path.is_file():
         raise RuntimeError(f"Registry workspace is missing: {manifest_path}")
@@ -565,6 +567,8 @@ def main() -> int:
                         default=os.environ.get("CDIN_FRONTEND_VARIANT", "tui"))
     parser.add_argument("--verify-workspace", action="store_true",
                         help="verify an already prepared workspace without resolving again")
+    parser.add_argument("--workspace", type=Path, default=None,
+                        help="explicit Registry workspace directory to verify; defaults to the profile workspace")
     parser.add_argument("--source-build", action="store_true",
                         help="developer-only: clone, test and compile Registry from its pinned source")
     parser.add_argument(
@@ -587,6 +591,7 @@ def main() -> int:
             profile,
             detect_target_tuple(),
             developer_source_components=args.developer_source_components,
+            workspace=args.workspace,
         )
     else:
         prepare(
