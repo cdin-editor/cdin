@@ -1016,7 +1016,8 @@ static int cdin_frontend_capability_smoke(
         session, composition_id, committed_text, sizeof(committed_text));
     if (status != CDIN_FRONTEND_PROTOCOL_OK ||
         transport->expect_duplicate_ime_commit != 0 ||
-        transport->duplicate_ime_commit_rejected == 0) {
+        transport->duplicate_ime_commit_rejected == 0 ||
+        transport->duplicate_ime_commit_status != CDIN_BACKEND_INVALID_STATE) {
         MMLLOG_ERROR(log->logger,
             "IME duplicate commit was not rejected by Backend: send=%s rejected=%d pending=%d",
             cdin_frontend_protocol_status_name(status),
