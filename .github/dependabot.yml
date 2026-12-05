@@ -11,6 +11,6 @@ updates:
     commit-message:
       prefix: "chore(ci)"
     labels:
-      - "dependencies"
-      - "ci"
+      - "area:ci"
+      - "type:chore"
     open-pull-requests-limit: 10
