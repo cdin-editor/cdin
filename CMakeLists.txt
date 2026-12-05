@@ -164,7 +164,8 @@ if(BUILD_TESTING)
     # https://github.com/cdin-editor/spec/blob/main/docs/components/cdin.md#L31-L31
     set(CDIN_REGISTRY_VERIFY_ARGS
         --profile "${CDIN_REGISTRY_PROFILE}"
-        --verify-workspace)
+        --verify-workspace
+        --workspace "${CDIN_REGISTRY_WORKSPACE}")
     if(CDIN_DEVELOPER_SOURCE_COMPONENTS)
         list(APPEND CDIN_REGISTRY_VERIFY_ARGS
             --source-build
