@@ -131,6 +131,24 @@ class NativeProductMatrixTests(unittest.TestCase):
         self.assertIn("does not perform cross-repository Release/tag REST API discovery", agents)
 
 
+    def test_product_acceptance_repeats_a_full_install_from_verified_offline_caches(self) -> None:
+        acceptance = PRODUCT_ACCEPTANCE_WORKFLOW.read_text(encoding="utf-8")
+        registry = (ROOT / "scripts" / "registry.py").read_text(encoding="utf-8")
+        self.assertIn("Remove only the previous Registry workspace outputs", acceptance)
+        self.assertIn("registry-workspace-${{ matrix.profile }}", acceptance)
+        self.assertIn("registry-replay-${{ matrix.profile }}", acceptance)
+        self.assertIn('shutil.rmtree(path)', acceptance)
+        self.assertIn('CDIN_OFFLINE: "1"', acceptance)
+        self.assertIn('python scripts/deps.py --force', acceptance)
+        self.assertIn("Reinstall the product using verified warm caches only", acceptance)
+        self.assertIn("run: make install", acceptance)
+        self.assertIn('command.append("--offline")', registry)
+        self.assertIn('registry_replay_command(', registry)
+        self.assertIn('offline=offline', registry)
+        # Cache roots must survive between the cold and warm/offline passes.
+        self.assertIn('".deps" / "cache" / "registry"', registry)
+        self.assertIn('".deps" / "cache" / "registry-metadata"', registry)
+
     def test_matrix_artifacts_are_unique_per_target_and_profile(self) -> None:
         for artifact in (
             "cdin-headless-benchmark",
