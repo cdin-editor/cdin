@@ -5,8 +5,26 @@ project(cdin VERSION 0.3.0 LANGUAGES C)
 # product SemVer may additionally carry a prerelease/build identifier.
 set(CDIN_PRODUCT_VERSION "${PROJECT_VERSION}" CACHE STRING
     "Full CDIN product SemVer, including an optional prerelease identifier")
-if(NOT CDIN_PRODUCT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$")
-    message(FATAL_ERROR "CDIN_PRODUCT_VERSION must be a semantic version such as 0.3.0 or 0.3.0-beta.1")
+set(_CDIN_PRODUCT_SEMVER_REGEX
+    "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-([0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*))?(\\+([0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*))?$")
+if(NOT CDIN_PRODUCT_VERSION MATCHES "${_CDIN_PRODUCT_SEMVER_REGEX}")
+    message(FATAL_ERROR "CDIN_PRODUCT_VERSION is not valid SemVer: ${CDIN_PRODUCT_VERSION}")
+endif()
+
+# SemVer forbids leading zeroes only in numeric prerelease identifiers.
+# Build metadata is intentionally exempt from this rule.
+string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+-([^+]+)" _CDIN_PRERELEASE_MATCH
+    "${CDIN_PRODUCT_VERSION}")
+if(_CDIN_PRERELEASE_MATCH)
+    set(_CDIN_PRERELEASE "${CMAKE_MATCH_1}")
+    string(REPLACE "." ";" _CDIN_PRERELEASE_IDENTIFIERS "${_CDIN_PRERELEASE}")
+    foreach(_CDIN_IDENTIFIER IN LISTS _CDIN_PRERELEASE_IDENTIFIERS)
+        if(_CDIN_IDENTIFIER MATCHES "^[0-9]+$" AND
+           _CDIN_IDENTIFIER MATCHES "^0[0-9]+$")
+            message(FATAL_ERROR
+                "CDIN_PRODUCT_VERSION has a numeric prerelease identifier with a leading zero: ${CDIN_PRODUCT_VERSION}")
+        endif()
+    endforeach()
 endif()
 
 include(GNUInstallDirs)
