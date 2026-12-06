@@ -24,10 +24,10 @@ except ImportError:  # Direct execution: scripts/ is sys.path[0].
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / "deps.lock"
-REGISTRY_SOURCE = deps_root() / "tools" / "registry"
+REGISTRY_SOURCE = deps_root(ROOT) / "tools" / "registry"
 REGISTRY_CATALOG = ROOT / "registry" / "catalog-index.json"
-REGISTRY_BUILD = build_root() / "tools"
-WORKSPACE_ROOT = deps_root()
+REGISTRY_BUILD = build_root(ROOT) / "tools"
+WORKSPACE_ROOT = deps_root(ROOT)
 # Keep Registry's private metadata/API cache separate from the executable
 # distribution cache: Registry secures its cache tree recursively.
 REGISTRY_CACHE = WORKSPACE_ROOT / "cache" / "registry"
@@ -554,7 +554,7 @@ def prepare(
 
         # Materialize only source-delivered components in the source build area.
         # Backend's verified package remains in the Registry workspace.
-        source_root = deps_root() / "src"
+        source_root = deps_root(ROOT) / "src"
         source_root.mkdir(parents=True, exist_ok=True)
         for component in json.loads(original.decode("utf-8"))["components"]:
             component_id = component["component_id"]
