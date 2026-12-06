@@ -21,6 +21,11 @@ def remove(path: Path, *, root: Path) -> None:
         raise ValueError(f"refusing to remove a path outside the CDIN work root: {resolved}") from exc
     if not relative.parts or resolved == root:
         raise ValueError("refusing to remove the CDIN work root itself")
+    parent = root
+    for part in relative.parts[:-1]:
+        parent = parent / part
+        if parent.is_symlink():
+            raise ValueError(f"refusing to remove through a symlinked parent: {parent}")
     if resolved.is_dir() and not resolved.is_symlink():
         shutil.rmtree(resolved)
     elif resolved.exists() or resolved.is_symlink():
@@ -37,6 +42,12 @@ def main() -> int:
         build_dir = root / build_dir
 
     dependency_root = deps_root()
+    if dependency_root.is_symlink() or (
+        dependency_root.exists() and not dependency_root.is_dir()
+    ):
+        raise ValueError(
+            f"refusing to enumerate generated workspaces through an unsafe dependency root: {dependency_root}"
+        )
     paths = [
         build_dir,
         root / "build-tests",
