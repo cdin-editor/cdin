@@ -1659,6 +1659,31 @@ typedef struct cdin_tui_context {
     uint8_t *client_buffer;
 } cdin_tui_context;
 
+#ifdef _WIN32
+static void cdin_tui_trace_console_state(
+    cdin_tui_context *context, const char *stage)
+{
+    HANDLE input;
+    DWORD mode = 0u;
+    DWORD pending = 0u;
+    DWORD mode_error;
+    DWORD pending_error;
+    BOOL mode_ok;
+    BOOL pending_ok;
+    if (context == NULL || context->log == NULL || context->log->logger == NULL) return;
+    input = GetStdHandle(STD_INPUT_HANDLE);
+    mode_ok = GetConsoleMode(input, &mode);
+    mode_error = mode_ok ? ERROR_SUCCESS : GetLastError();
+    pending_ok = GetNumberOfConsoleInputEvents(input, &pending);
+    pending_error = pending_ok ? ERROR_SUCCESS : GetLastError();
+    MMLLOG_INFO(context->log->logger,
+        "Windows TUI console state: stage=%s input=%p type=%lu mode_ok=%d mode=0x%08lx mode_error=%lu pending_ok=%d pending=%lu pending_error=%lu",
+        stage, (void *)input, (unsigned long)GetFileType(input), (int)mode_ok,
+        (unsigned long)mode, (unsigned long)mode_error, (int)pending_ok,
+        (unsigned long)pending, (unsigned long)pending_error);
+}
+#endif
+
 /* The Backend wakeup callback may run on a worker thread on Windows.
  * Keep every access to these shared flags atomic on that platform. On POSIX,
  * Backend wakeups are serialized through the nonblocking self-pipe; the flags
@@ -1801,18 +1826,40 @@ static int cdin_tui_wait(void *opaque, uint32_t requested_events,
     HANDLE input;
     static unsigned int conpty_wait_trace_count = 0u;
     static int conpty_wait_armed_trace_written = 0;
+    int backend_was_ready;
+    int parser_was_ready;
     if (context == NULL || out_ready_events == NULL ||
         (requested_events & CDIN_FRONTEND_TUI_EVENT_ALL) != CDIN_FRONTEND_TUI_EVENT_ALL ||
         context->wake_event == NULL || context->resize_timer == NULL) return -1;
-    if (cdin_tui_backend_ready_take(context))
+    backend_was_ready = cdin_tui_backend_ready_take(context);
+    if (backend_was_ready)
         ready |= CDIN_FRONTEND_TUI_EVENT_BACKEND_READABLE;
-    if (context->parser_ready_pending) {
+    parser_was_ready = context->parser_ready_pending;
+    if (parser_was_ready) {
         context->parser_ready_pending = 0;
         context->terminal_buffer_only = 1;
         ready |= CDIN_FRONTEND_TUI_EVENT_TERMINAL_READABLE;
     }
     if (cdin_tui_termination_requested(context)) ready |= CDIN_FRONTEND_TUI_EVENT_TERMINATE;
     if (ready != 0u) {
+#ifdef _WIN32
+        static unsigned int conpty_immediate_ready_trace_count = 0u;
+        if (conpty_immediate_ready_trace_count < 32u) {
+            HANDLE trace_input = GetStdHandle(STD_INPUT_HANDLE);
+            DWORD trace_mode = 0u;
+            DWORD trace_pending = 0u;
+            BOOL trace_mode_ok = GetConsoleMode(trace_input, &trace_mode);
+            BOOL trace_pending_ok = GetNumberOfConsoleInputEvents(
+                trace_input, &trace_pending);
+            MMLLOG_INFO(context->log->logger,
+                "ConPTY wait immediate readiness: ready=0x%08lx backend=%d parser=%d buffer_only=%d parser_length=%lu input=%p mode_ok=%d mode=0x%08lx pending_ok=%d pending=%lu",
+                (unsigned long)ready, backend_was_ready, parser_was_ready,
+                context->terminal_buffer_only, (unsigned long)context->parser.length,
+                (void *)trace_input, (int)trace_mode_ok, (unsigned long)trace_mode,
+                (int)trace_pending_ok, (unsigned long)trace_pending);
+            conpty_immediate_ready_trace_count++;
+        }
+#endif
         *out_ready_events = ready;
         return 0;
     }
@@ -1876,6 +1923,11 @@ static int cdin_tui_wait(void *opaque, uint32_t requested_events,
         }
 #endif
         if (wait_status == WAIT_OBJECT_0) {
+#ifdef _WIN32
+            MMLLOG_INFO(context->log->logger,
+                "ConPTY wait dispatch: source=terminal input=%p",
+                (void *)input);
+#endif
             *out_ready_events = CDIN_FRONTEND_TUI_EVENT_TERMINAL_READABLE;
             return 0;
         }
@@ -2259,17 +2311,38 @@ static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
     size_t processed = 0u;
     int was_escape_timeout;
     int buffer_only;
+#ifdef _WIN32
+    int conpty_trace_this_drain;
+    static unsigned int conpty_drain_trace_count = 0u;
+#endif
     if (context == NULL || out_processed == NULL || max_items == 0u) {
         return CDIN_FRONTEND_TUI_IO_FAILURE;
     }
     *out_processed = 0u;
     was_escape_timeout = context->flush_escape;
     buffer_only = context->terminal_buffer_only;
+#ifdef _WIN32
+    conpty_trace_this_drain = conpty_drain_trace_count < 64u;
+    if (conpty_trace_this_drain) conpty_drain_trace_count++;
+    if (conpty_trace_this_drain) {
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY terminal drain enter: max_items=%lu parser_length=%lu parser_ready=%d buffer_only=%d flush_escape=%d",
+            (unsigned long)max_items, (unsigned long)context->parser.length,
+            context->parser_ready_pending, buffer_only, was_escape_timeout);
+    }
+#endif
     context->terminal_buffer_only = 0;
     if (cdin_tui_parse_pending(context, max_items, &processed) != 0) {
         MMLLOG_ERROR(context->log->logger, "TUI input parser failed before terminal read");
         return CDIN_FRONTEND_TUI_IO_FAILURE;
     }
+#ifdef _WIN32
+    if (conpty_trace_this_drain) {
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY terminal drain parsed: processed=%lu parser_length=%lu",
+            (unsigned long)processed, (unsigned long)context->parser.length);
+    }
+#endif
     if (processed != 0u) {
         if (processed == max_items && context->parser.length != 0u) {
             context->parser_ready_pending = 1;
@@ -2285,8 +2358,32 @@ static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
     }
     /* Parser-buffer and ESC-timeout notifications do not authorize a read
      * from the blocking terminal adapter. Only poll readiness does. */
-    if (was_escape_timeout || buffer_only) return CDIN_FRONTEND_TUI_IO_AGAIN;
+    if (was_escape_timeout || buffer_only) {
+#ifdef _WIN32
+        if (conpty_trace_this_drain) {
+            MMLLOG_INFO(context->log->logger,
+                "ConPTY terminal drain skipped ReadFile: reason=%s parser_length=%lu",
+                was_escape_timeout ? "escape-timeout" : "buffer-only",
+                (unsigned long)context->parser.length);
+        }
+#endif
+        return CDIN_FRONTEND_TUI_IO_AGAIN;
+    }
 
+#ifdef _WIN32
+    if (conpty_trace_this_drain) {
+        HANDLE trace_input = GetStdHandle(STD_INPUT_HANDLE);
+        DWORD trace_mode = 0u;
+        DWORD trace_pending = 0u;
+        BOOL trace_mode_ok = GetConsoleMode(trace_input, &trace_mode);
+        BOOL trace_pending_ok = GetNumberOfConsoleInputEvents(
+            trace_input, &trace_pending);
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY terminal ReadFile begin: input=%p mode_ok=%d mode=0x%08lx pending_ok=%d pending=%lu",
+            (void *)trace_input, (int)trace_mode_ok, (unsigned long)trace_mode,
+            (int)trace_pending_ok, (unsigned long)trace_pending);
+    }
+#endif
     amount = context->terminal.read(context->terminal.context, bytes, sizeof(bytes));
 #ifdef _WIN32
     {
@@ -2671,26 +2768,16 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
     }
     context.terminal_opened = 1;
 #ifdef _WIN32
-    {
-        HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
-        DWORD mode = 0u;
-        DWORD pending = 0u;
-        BOOL mode_ok = GetConsoleMode(input, &mode);
-        DWORD mode_error = mode_ok ? ERROR_SUCCESS : GetLastError();
-        BOOL pending_ok = GetNumberOfConsoleInputEvents(input, &pending);
-        DWORD pending_error = pending_ok ? ERROR_SUCCESS : GetLastError();
-        MMLLOG_INFO(log->logger,
-            "Windows TUI console ready: input=%p type=%lu mode_ok=%d mode=0x%08lx mode_error=%lu pending_ok=%d pending=%lu pending_error=%lu",
-            (void *)input, (unsigned long)GetFileType(input), (int)mode_ok,
-            (unsigned long)mode, (unsigned long)mode_error, (int)pending_ok,
-            (unsigned long)pending, (unsigned long)pending_error);
-    }
+    cdin_tui_trace_console_state(&context, "after-terminal-open");
 #endif
     if (cdin_tui_create_wakeup_source(&context) != 0 ||
         cdin_tui_install_termination_handler(&context) != 0) {
         MMLLOG_ERROR(log->logger, "Could not initialize TUI wakeup and signal sources");
         goto cleanup;
     }
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-wakeup-init");
+#endif
 
     runtime_root = options->runtime_root;
     if (runtime_root == NULL || runtime_root[0] == '\0') runtime_root = getenv("CDIN_RUNTIME_ROOT");
@@ -2723,11 +2810,17 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
                      cdin_backend_status_name(backend_status));
         goto cleanup;
     }
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-backend-start");
+#endif
     if (cdin_frontend_extensions_load(
             context.backend, options, log, &loaded_extensions) != 0) {
         MMLLOG_ERROR(log->logger, "Could not load the requested trusted Runtime extensions for TUI");
         goto cleanup;
     }
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-extension-load");
+#endif
     backend_status = cdin_backend_pump(context.backend, 64u, &processed);
     if (backend_status != CDIN_BACKEND_OK) {
         MMLLOG_ERROR(log->logger, "Backend initial pump failed for TUI: %s",
@@ -2793,6 +2886,9 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
         MMLLOG_ERROR(log->logger, "Frontend TUI could not apply the initial attached snapshot");
         goto cleanup;
     }
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-initial-snapshot");
+#endif
     context.defer_line_requests = 0;
     if (cdin_tui_make_scratch_path(&context) != 0) {
         MMLLOG_ERROR(log->logger, "Could not allocate a unique scratch document path");
@@ -2811,6 +2907,9 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
     protocol_status = cdin_frontend_session_request_command(
         &context.session, "document.new", context.scratch_path);
     if (protocol_status != CDIN_FRONTEND_PROTOCOL_OK) goto protocol_failure;
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-document-new");
+#endif
     cdin_tui_backend_ready_set(&context);
 
     memset(&loop, 0, sizeof(loop));
