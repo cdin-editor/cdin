@@ -580,10 +580,22 @@ def validate_package_tree(package_root: Path, pin: dict, target: str) -> None:
 
 
 def _windows_path(path: Path) -> str:
+    """Return a path PowerShell can consume from native Windows or MSYS2 Python."""
     cygpath = shutil.which("cygpath")
-    if cygpath is None:
-        raise SDKBootstrapError("cygpath is required to install the UCRT64 Kernel SDK")
-    return subprocess.check_output([cygpath, "-w", str(path)], text=True).strip()
+    if cygpath is not None:
+        return subprocess.check_output([cygpath, "-w", str(path)], text=True).strip()
+
+    # Native CPython launched from PowerShell already exposes Windows paths
+    # (for example D:\\CODE\\cdin). Requiring cygpath in that environment
+    # incorrectly made the PowerShell Makefile entry point depend on MSYS2's
+    # path-conversion utility even though no conversion was necessary.
+    if os.name == "nt" and path.is_absolute():
+        return str(path)
+
+    raise SDKBootstrapError(
+        "cygpath is required when the SDK bootstrap uses POSIX-style paths; "
+        "run from the MSYS2 UCRT64 shell or add MSYS2 usr/bin to PATH"
+    )
 
 
 def install_package(package_root: Path, prefix: Path) -> None:
