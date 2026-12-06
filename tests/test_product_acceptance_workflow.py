@@ -42,6 +42,16 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
         self.assertIn('"${GITHUB_HEAD_REF:-}" == release/*', content)
         self.assertIn("CDIN_PRODUCT_VERSION=0.3.0-beta.1", content)
         self.assertNotIn("'release/**'", content)
+    def test_manual_version_is_validated_before_github_env_write(self) -> None:
+        content = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn('semver_regex=', content)
+        validation = content.index('if [[ ! "$version" =~ $semver_regex ]]')
+        export = content.index("printf 'CDIN_PRODUCT_VERSION=%s\\\\n' \"$version\" >> \"$GITHUB_ENV\"")
+        self.assertLess(validation, export)
+        self.assertIn('"$identifier" == 0*', content)
+        self.assertIn("The strict allowlist above prevents newlines or workflow-command injection.", content)
+        self.assertNotIn('echo "CDIN_PRODUCT_VERSION=${REQUESTED_PRODUCT_VERSION#v}"', content)
+
     def test_every_product_matrix_run_has_an_immutable_concurrency_group(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("group: product-acceptance-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}", content)
