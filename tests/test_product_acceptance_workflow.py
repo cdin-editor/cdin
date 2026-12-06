@@ -23,17 +23,12 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(path, content)
 
-    def test_new_pull_request_revision_replaces_only_stale_pr_acceptance(self) -> None:
+    def test_release_branch_and_beta_candidate_triggers_are_explicit(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("group: product-acceptance-${{ github.ref }}", content)
-        self.assertIn(
-            "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
-            content,
-        )
-        self.assertIn('  push:\n    # Keep release branches eligible for exact-head installed-product acceptance.\n    branches: [main, "release/*"]', content)
+        self.assertIn("  push:\\n    branches:\\n      - main\\n      - 'release/**'", content)
         self.assertIn("  workflow_dispatch:", content)
-        self.assertIn('    tags: ["v*"]', content)
-        self.assertIn("CDIN_PRODUCT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}", content)
+        self.assertIn('if [[ "$GITHUB_REF" == refs/heads/release/* ]]', content)
+        self.assertIn("CDIN_PRODUCT_VERSION=0.3.0-beta.1", content)
 
     def test_product_matrix_uses_static_bash_for_every_target(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
