@@ -1,10 +1,30 @@
 name: Product Acceptance
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/product-acceptance.yml"
+      - "CMakeLists.txt"
+      - "src/main.c"
+      - "deps.lock"
+      - "registry/**"
+      - "scripts/build_stack.py"
+      - "scripts/configure.py"
+      - "scripts/deps.py"
+      - "scripts/package_distribution.py"
+      - "scripts/registry.py"
+      - "scripts/registry_artifact.py"
+      - "tests/test_ci_matrix.py"
+      - "tests/test_package_distribution.py"
+      - "tests/test_registry_artifact.py"
+      - "tests/test_registry_bootstrap.py"
+      - "tests/test_deps.py"
   push:
     branches:
       - main
       - 'release/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,7 +35,7 @@ concurrency:
 
 jobs:
   installed-product:
-    name: Matrix probe / ${{ matrix.target }} / ${{ matrix.profile }}
+    name: Installed product / ${{ matrix.target }} / ${{ matrix.profile }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -62,5 +82,77 @@ jobs:
       CDIN_SOURCE_REVISION: ${{ github.sha }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Matrix job created
-        run: echo "Created ${{ matrix.target }} / ${{ matrix.profile }}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Select product version for release candidate
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            echo "CDIN_PRODUCT_VERSION=0.3.0-beta.1" >> "$GITHUB_ENV"
+          fi
+
+
+      - name: Set up MSYS2 UCRT64 (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            base-devel
+            git
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-lua54
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake git make pkg-config liblua5.4-dev \
+            python3 python3-pip
+
+      - name: Install macOS build dependencies
+        if: runner.os == 'macOS'
+        run: |
+          brew install cmake make pkg-config lua@5.4
+          echo "$(brew --prefix lua@5.4)/bin" >> "$GITHUB_PATH"
+          echo "PKG_CONFIG_PATH=$(brew --prefix lua@5.4)/lib/pkgconfig:$PKG_CONFIG_PATH" >> "$GITHUB_ENV"
+
+      - name: Set up Python
+        if: runner.os != 'Windows'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Verify native runner and Windows ABI
+        run: |
+          python - <<'PY'
+          import os
+          import platform
+
+          operating_system = {
+              "Linux": "linux",
+              "Darwin": "macos",
+              "Windows": "windows",
+          }.get(platform.system())
+          architecture = {
+              "x86_64": "x86_64",
+              "amd64": "x86_64",
+              "aarch64": "arm64",
+              "arm64": "arm64",
+          }.get(platform.machine().lower())
+          actual = f"{operating_system}-{architecture}"
+          expected = os.environ["CDIN_EXPECTED_TARGET"]
+          if actual != expected:
+              raise SystemExit(f"expected {expected}, detected {actual}")
+          if operating_system == "windows" and os.environ.get("MSYSTEM") != "UCRT64":
+              raise SystemExit("Windows product acceptance requires the UCRT64 ABI")
+          print(f"Verified native target: {actual}")
+          PY
