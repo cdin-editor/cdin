@@ -29,7 +29,7 @@ Cold installed-product acceptance is verified. Complete warm/offline make-instal
 
 ## Version and contract boundaries
 
-| Identity | Candidate value | Notes |
+| Identity | Current value | Notes |
 | --- | --- | --- |
 | Specification | Stable `v1.5.0`; Registry Data Contract `1.4.0` | ADR-0028 is accepted. The Spec tag and evolving Spec `main` source are distinct identities. |
 | Kernel C ABI | `1.1.0` | Independent of Kernel package `1.2.3`. |
@@ -53,7 +53,7 @@ Runtime is a transitive Backend dependency selected from the Registry Catalog. F
 
 Merged CDIN main uses a checked-in static Catalog at `registry/catalog-index.json`, pinned by `tooling.cdin_catalog.sha256` in `deps.lock`. Its six `entries` bind Backend 1.2.2, Frontend Core/TUI/GUI-SDL 1.2.2, Kernel 1.2.3 and Runtime 1.0.0 metadata assets to their exact public Release URLs and GitHub-published SHA-256 digests. Registry validates the Catalog schema, downloads only those declared metadata bytes, verifies each digest, then performs dependency/contract resolution. The Catalog file is content-pinned and verified before every Registry invocation. The generic dynamic Catalog bundled with Registry v1.0.1 remains verified as part of the immutable Registry bundle, but CDIN does not pass it to product resolution.
 
-ADR-0028 `release_sources` remains available to consumers that intentionally follow new releases dynamically. CDIN product definitions pin exact versions, so discovery adds no value to this release candidate and would add unnecessary cross-repository API calls. Component publishers continue to generate canonical metadata JSON as GitHub Release Assets; new per-version metadata files must not be added under component `registry/releases/` directories.
+ADR-0028 `release_sources` remains available to consumers that intentionally follow new releases dynamically. CDIN product definitions pin exact versions, so discovery adds no value to the current product configuration and would add unnecessary cross-repository API calls. Component publishers continue to generate canonical metadata JSON as GitHub Release Assets; new per-version metadata files must not be added under component `registry/releases/` directories.
 
 Normal installation must use the immutable Registry executable and artifact-delivered component packages. Registry/component source builds and SDL3 source compilation remain explicit developer/producer workflows only. A selected artifact that fails identity, digest, layout or extraction validation must fail closed; it must not trigger a source fallback.
 
@@ -65,7 +65,7 @@ Because CI consumes this immutable `entries` Catalog, it does not enumerate comp
 
 ## Current readiness boundary
 
-Registry v1.0.1 is published from exact commit `ed7c8fbe5513b6b0d6eb76d31191c696b98f8d27`. Its five target executables, generic same-tag Catalog, `registry-release-1.0.1.json`, and `SHA256SUMS` are present in the immutable [v1.0.1 Release](https://github.com/cdin-editor/registry/releases/tag/v1.0.1). CDIN PR #149 pins the executable bundle and separately pins its product-owned Catalog at SHA-256 `16384288f38191a069f9837d178a3cbeed6c1c5dde91d6c5ae71928ccea4f224` (1,902 bytes). The next gate is the exact-head native CI and ten-way installed-product acceptance against these immutable inputs; publication itself is not product acceptance.
+Registry v1.0.1 is published from exact commit `ed7c8fbe5513b6b0d6eb76d31191c696b98f8d27`. Its five target executables, generic same-tag Catalog, `registry-release-1.0.1.json`, and `SHA256SUMS` are present in the immutable [v1.0.1 Release](https://github.com/cdin-editor/registry/releases/tag/v1.0.1). CDIN PR #149 merged and pins the executable bundle and separately pins its product-owned Catalog at SHA-256 `16384288f38191a069f9837d178a3cbeed6c1c5dde91d6c5ae71928ccea4f224` (1,902 bytes). Exact-head Native CI passed 11/11, Product Acceptance passed 10/10 and SDL3 SDK verification passed 5/5. These are published-and-consumed inputs; the remaining artifact-first gates are warm/offline full-install validation in CDIN #121/#122, tracked by PR #155.
 
 CDIN main contains the merged lock, Product Definitions and bootstrap path. Exact-head product acceptance passed all ten target/profile jobs, with Manifest verify/replay and installed extraction. The remaining warm/offline full-install acceptance is tracked in CDIN #121/#122. CDIN #118 and #111 separately gate live IME/PaneTree behavior, supported TUI/GUI-SDL interaction, Unicode shaping and Persian/Arabic text, lifecycle/recovery, performance, security and real product distributions.
 
