@@ -49,9 +49,12 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
 
     def test_product_matrix_uses_the_native_windows_toolchain_shell(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("shell: ${{ matrix.shell }}", content)
+        self.assertIn(
+            "    defaults:\\n      run:\\n        shell: ${{ matrix.shell }}",
+            content,
+        )
+        self.assertEqual(content.count("shell: ${{ matrix.shell }}"), 1)
         self.assertIn("      - name: Select full product SemVer\\n        shell: bash", content)
-        self.assertEqual(content.count("shell: ${{ matrix.shell }}"), 13)
         self.assertEqual(content.count("shell: 'msys2 {0}'"), 2)
         self.assertEqual(content.count("shell: bash"), 9)
         self.assertEqual(content.count("profile: tui"), 5)
