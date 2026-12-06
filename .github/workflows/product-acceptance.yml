@@ -17,6 +17,7 @@ on:
       - "scripts/registry_artifact.py"
       - "tests/test_ci_matrix.py"
       - "tests/test_package_distribution.py"
+      - "tests/test_product_version.py"
       - "tests/test_registry_artifact.py"
       - "tests/test_registry_bootstrap.py"
       - "tests/test_deps.py"

@@ -19,6 +19,7 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
             '"scripts/registry.py"',
             '"scripts/registry_artifact.py"',
             '"tests/test_registry_artifact.py"',
+            '"tests/test_product_version.py"',
         ):
             with self.subTest(path=path):
                 self.assertIn(path, content)
