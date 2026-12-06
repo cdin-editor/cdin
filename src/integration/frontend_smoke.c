@@ -1801,18 +1801,40 @@ static int cdin_tui_wait(void *opaque, uint32_t requested_events,
     HANDLE input;
     static unsigned int conpty_wait_trace_count = 0u;
     static int conpty_wait_armed_trace_written = 0;
+    int backend_was_ready;
+    int parser_was_ready;
     if (context == NULL || out_ready_events == NULL ||
         (requested_events & CDIN_FRONTEND_TUI_EVENT_ALL) != CDIN_FRONTEND_TUI_EVENT_ALL ||
         context->wake_event == NULL || context->resize_timer == NULL) return -1;
-    if (cdin_tui_backend_ready_take(context))
+    backend_was_ready = cdin_tui_backend_ready_take(context);
+    if (backend_was_ready)
         ready |= CDIN_FRONTEND_TUI_EVENT_BACKEND_READABLE;
-    if (context->parser_ready_pending) {
+    parser_was_ready = context->parser_ready_pending;
+    if (parser_was_ready) {
         context->parser_ready_pending = 0;
         context->terminal_buffer_only = 1;
         ready |= CDIN_FRONTEND_TUI_EVENT_TERMINAL_READABLE;
     }
     if (cdin_tui_termination_requested(context)) ready |= CDIN_FRONTEND_TUI_EVENT_TERMINATE;
     if (ready != 0u) {
+#ifdef _WIN32
+        static unsigned int conpty_immediate_ready_trace_count = 0u;
+        if (conpty_immediate_ready_trace_count < 32u) {
+            HANDLE trace_input = GetStdHandle(STD_INPUT_HANDLE);
+            DWORD trace_mode = 0u;
+            DWORD trace_pending = 0u;
+            BOOL trace_mode_ok = GetConsoleMode(trace_input, &trace_mode);
+            BOOL trace_pending_ok = GetNumberOfConsoleInputEvents(
+                trace_input, &trace_pending);
+            MMLLOG_INFO(context->log->logger,
+                "ConPTY wait immediate readiness: ready=0x%08lx backend=%d parser=%d buffer_only=%d parser_length=%lu input=%p mode_ok=%d mode=0x%08lx pending_ok=%d pending=%lu",
+                (unsigned long)ready, backend_was_ready, parser_was_ready,
+                context->terminal_buffer_only, (unsigned long)context->parser.length,
+                (void *)trace_input, (int)trace_mode_ok, (unsigned long)trace_mode,
+                (int)trace_pending_ok, (unsigned long)trace_pending);
+            conpty_immediate_ready_trace_count++;
+        }
+#endif
         *out_ready_events = ready;
         return 0;
     }
@@ -1876,6 +1898,11 @@ static int cdin_tui_wait(void *opaque, uint32_t requested_events,
         }
 #endif
         if (wait_status == WAIT_OBJECT_0) {
+#ifdef _WIN32
+            MMLLOG_INFO(context->log->logger,
+                "ConPTY wait dispatch: source=terminal input=%p",
+                (void *)input);
+#endif
             *out_ready_events = CDIN_FRONTEND_TUI_EVENT_TERMINAL_READABLE;
             return 0;
         }
@@ -2259,17 +2286,38 @@ static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
     size_t processed = 0u;
     int was_escape_timeout;
     int buffer_only;
+#ifdef _WIN32
+    int conpty_trace_this_drain;
+    static unsigned int conpty_drain_trace_count = 0u;
+#endif
     if (context == NULL || out_processed == NULL || max_items == 0u) {
         return CDIN_FRONTEND_TUI_IO_FAILURE;
     }
     *out_processed = 0u;
     was_escape_timeout = context->flush_escape;
     buffer_only = context->terminal_buffer_only;
+#ifdef _WIN32
+    conpty_trace_this_drain = conpty_drain_trace_count < 64u;
+    if (conpty_trace_this_drain) conpty_drain_trace_count++;
+    if (conpty_trace_this_drain) {
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY terminal drain enter: max_items=%lu parser_length=%lu parser_ready=%d buffer_only=%d flush_escape=%d",
+            (unsigned long)max_items, (unsigned long)context->parser.length,
+            context->parser_ready_pending, buffer_only, was_escape_timeout);
+    }
+#endif
     context->terminal_buffer_only = 0;
     if (cdin_tui_parse_pending(context, max_items, &processed) != 0) {
         MMLLOG_ERROR(context->log->logger, "TUI input parser failed before terminal read");
         return CDIN_FRONTEND_TUI_IO_FAILURE;
     }
+#ifdef _WIN32
+    if (conpty_trace_this_drain) {
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY terminal drain parsed: processed=%lu parser_length=%lu",
+            (unsigned long)processed, (unsigned long)context->parser.length);
+    }
+#endif
     if (processed != 0u) {
         if (processed == max_items && context->parser.length != 0u) {
             context->parser_ready_pending = 1;
@@ -2285,8 +2333,32 @@ static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
     }
     /* Parser-buffer and ESC-timeout notifications do not authorize a read
      * from the blocking terminal adapter. Only poll readiness does. */
-    if (was_escape_timeout || buffer_only) return CDIN_FRONTEND_TUI_IO_AGAIN;
+    if (was_escape_timeout || buffer_only) {
+#ifdef _WIN32
+        if (conpty_trace_this_drain) {
+            MMLLOG_INFO(context->log->logger,
+                "ConPTY terminal drain skipped ReadFile: reason=%s parser_length=%lu",
+                was_escape_timeout ? "escape-timeout" : "buffer-only",
+                (unsigned long)context->parser.length);
+        }
+#endif
+        return CDIN_FRONTEND_TUI_IO_AGAIN;
+    }
 
+#ifdef _WIN32
+    if (conpty_trace_this_drain) {
+        HANDLE trace_input = GetStdHandle(STD_INPUT_HANDLE);
+        DWORD trace_mode = 0u;
+        DWORD trace_pending = 0u;
+        BOOL trace_mode_ok = GetConsoleMode(trace_input, &trace_mode);
+        BOOL trace_pending_ok = GetNumberOfConsoleInputEvents(
+            trace_input, &trace_pending);
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY terminal ReadFile begin: input=%p mode_ok=%d mode=0x%08lx pending_ok=%d pending=%lu",
+            (void *)trace_input, (int)trace_mode_ok, (unsigned long)trace_mode,
+            (int)trace_pending_ok, (unsigned long)trace_pending);
+    }
+#endif
     amount = context->terminal.read(context->terminal.context, bytes, sizeof(bytes));
 #ifdef _WIN32
     {
