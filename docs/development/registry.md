@@ -36,7 +36,7 @@ The product matrix proves the selected artifacts are downloaded/verified, staged
 
 ### Immutable CDIN product Catalog
 
-CDIN's Product Definitions pin exact component versions for this release candidate. A dynamic Catalog would therefore repeat work without changing the selected graph, while requiring every native CI job to enumerate cross-repository Releases and tags. Instead, CDIN owns `registry/catalog-index.json` as its immutable product Catalog. The six `entries` bind the selected Backend, Frontend variants, Kernel and Runtime metadata to canonical public GitHub Release asset URLs and exact SHA-256 digests.
+CDIN's Product Definitions pin exact component versions for the current stable component package set. A dynamic Catalog would therefore repeat work without changing the selected graph, while requiring every native CI job to enumerate cross-repository Releases and tags. Instead, CDIN owns `registry/catalog-index.json` as its immutable product Catalog. The six `entries` bind the selected Backend, Frontend variants, Kernel and Runtime metadata to canonical public GitHub Release asset URLs and exact SHA-256 digests.
 
 `deps.lock` pins the Catalog file path and SHA-256. `scripts/registry.py` verifies that pin, rejects symlinks and paths outside the repository, and rejects a `release_sources` Catalog before invoking Registry. Registry validates the Catalog schema and verifies each metadata payload against its declared SHA-256 before parsing or resolving dependencies. The native CI, sanitizer and Product Acceptance workflows therefore need no cross-repository PAT or GitHub App credential and do not call the GitHub Release API during product resolution.
 
@@ -59,7 +59,7 @@ A Catalog Index uses exactly one of the two supported models:
 1. Static `entries`, preserving compatibility with existing immutable Catalog snapshots.
 2. Dynamic `release_sources`, declaring one source per component/variant/repository. Registry enumerates the complete eligible GitHub Release inventory and resolves the highest compatible SemVer; it does not use the most recently published release or the first API result.
 
-A single Catalog document must not mix `entries` and `release_sources`. Static `entries` are the correct model when a product intentionally pins a finite immutable set of component versions. CDIN uses this model because both Product Definitions constrain the current release candidate to exact component versions. Dynamic `release_sources` remains appropriate for consumers that explicitly want Registry to discover the highest compatible published SemVer across component Releases; it is not required for CDIN product acceptance.
+A single Catalog document must not mix `entries` and `release_sources`. Static `entries` are the correct model when a product intentionally pins a finite immutable set of component versions. CDIN uses this model because both Product Definitions constrain the current product to exact component versions. Dynamic `release_sources` remains appropriate for consumers that explicitly want Registry to discover the highest compatible published SemVer across component Releases; it is not required for CDIN product acceptance.
 
 For each new versioned component release, its owning repository generates Component Release Metadata from the exact tag commit after package artifacts and checksums exist, then uploads the JSON as an asset on that GitHub Release. It is not committed under a per-version `registry/releases/` source-tree path.
 
@@ -106,13 +106,13 @@ make registry-dev
 make registry-gui-dev
 ```
 
-These targets use the pinned Registry source revision and pass the separate `--developer-source-components` policy to permit source delivery for Runtime/Frontend while their immutable package Releases are unavailable. They require Git and Go 1.27.3 or newer. The Pipeline source task uses the same explicit opt-in; it is not the ordinary consumer bootstrap.
+These targets use the pinned Registry source revision and pass the separate `--developer-source-components` policy to exercise deliberate source-delivery builds. The immutable Runtime 1.0.0 and Frontend 1.2.2 package Releases are now published and consumed by the ordinary artifact-first path; source delivery is no longer a fallback for missing releases. Developer source targets require Git and Go 1.27.3 or newer. The Pipeline source task uses the same explicit opt-in; it is not the ordinary consumer bootstrap.
 
-The current PR #149 candidate pins the published Kernel 1.2.3 plus logger 0.1.0 SDK and Backend 1.2.2 native `cmake-prefix-v1` artifacts, then stages them into CDIN's private prefix and checks Kernel ABI plus Manifest identity. These are candidate selections until PR #149 merges and all clean-consumer acceptance jobs pass.
+Merged CDIN main pins the published Kernel 1.2.3 plus logger 0.1.0 SDK and Backend 1.2.2 native `cmake-prefix-v1` artifacts, stages them into CDIN's private prefix and checks Kernel ABI plus Manifest identity. PR #149 is merged at `62efb87caeeba4da09c2e821107915b78909c505`; the exact-head consumer matrix passed 10/10.
 
-The PR #149 candidate consumes the published Runtime 1.0.0 Lua module package and Frontend Core/TUI/GUI-SDL 1.2.2 artifacts. The five-target SDL3 SDK 3.4.16 Release is also published and pinned for the GUI-SDL profile. TUI remains SDL-free. Clean-prefix consumption, target compatibility, and real installed-product interaction tests remain mandatory; package publication alone does not complete #122 or #124.
+Merged CDIN main consumes the published Runtime 1.0.0 Lua module package and Frontend Core/TUI/GUI-SDL 1.2.2 artifacts. The five-target SDL3 SDK 3.4.16 Release is published and pinned for GUI-SDL only; TUI remains SDL-free. Clean-prefix consumption, target compatibility and installed-product checks passed in Product Acceptance 10/10. CDIN #124 is closed for the SDL3 package/consumer scope; warm/offline full-install acceptance remains under #121/#122.
 
-Registry `v1.0.1` and its same-tag Catalog/descriptor are published and pinned in the PR #149 candidate. The ordinary consumer bootstrap validates the lock-pinned descriptor, Catalog and selected target executable from public Release URLs. CDIN #122 still requires clean target-specific installation, secure extraction, cache/offline replay and a Composition-Root-only build.
+Registry `v1.0.1` and its same-tag Catalog/descriptor are published and pinned in merged CDIN main. The ordinary consumer bootstrap validates the lock-pinned descriptor, Catalog and selected target executable from public Release URLs. The cold installed-product matrix and Manifest replay passed 10/10; PR #155 adds a second full installation using verified warm caches only, to close the remaining offline/cache acceptance tracked by CDIN #121/#122.
 
 ## Product profiles
 
