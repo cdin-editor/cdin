@@ -100,7 +100,7 @@ def main() -> int:
     product_version = product_version_from_environment()
     if product_version is not None:
         command.append(f"-DCDIN_PRODUCT_VERSION={product_version}")
-        print("+", " ".join(command), flush=True)
+    print("+", " ".join(command), flush=True)
     subprocess.run(command, cwd=ROOT, check=True)
     return 0
 
