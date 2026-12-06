@@ -81,7 +81,6 @@ jobs:
       CDIN_EXPECTED_TARGET: ${{ matrix.target }}
       CDIN_SOURCE_REVISION: ${{ github.sha }}
       CDIN_PRODUCT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-      MSYSTEM: ${{ matrix.target == 'windows-x86_64' && 'UCRT64' || '' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
