@@ -9,6 +9,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Pin the CDIN-owned static Product Catalog to the published Runtime v1.1.0 module metadata asset and refresh the Catalog SHA-256 in `deps.lock`. Runtime package version 1.1.0 remains compatible with Runtime Host API and Extension Contract 1.0.0; the new `view.split` command remains gated on downstream CDIN product acceptance.
+
+
 ### Fixed
 
 - Replace CDIN product `release_sources` discovery with a checked-in immutable `entries` Catalog for the exact selected component versions. Each entry binds a canonical public Release Metadata URL to its GitHub-published SHA-256; `deps.lock` pins the Catalog file digest and the bootstrap verifies it before every Registry invocation.
