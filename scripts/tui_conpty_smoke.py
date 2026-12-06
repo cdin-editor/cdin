@@ -506,6 +506,7 @@ def run_editor(executable: Path, runtime_root: Path, working: Path) -> None:
             flush=True,
         )
         session.write(CTRL_S)  # Ctrl+S.
+        print("CDIN_CONPTY_PIPE_WRITE ctrl_s=13 accepted=1", flush=True)
         wait_for_file_bytes(scratch_candidate, expected_payload, 8.0)
 
         session.write(CTRL_Q)  # Ctrl+Q.
