@@ -179,13 +179,13 @@ The root CTest suite checks CLI help/version, invalid/missing values and fail-cl
 
 The file-fixture smoke covers NUL, invalid UTF-8, BOM, LF-only and mixed CRLF/LF/CR data. The filesystem-failure smoke covers missing-file read, failed atomic save, preservation of in-memory bytes and successful recovery.
 
-The TUI PTY smoke exercises the opt-in experimental TUI, rendered input, signal/resize handling and terminal restoration. Both product profiles run in the six-way Linux/macOS/Windows matrix; the sanitizer job runs the GUI-SDL superset profile, including the TUI fallback. The current Registry-enabled head's CI is pending, so these tests are not marked PASS until the complete matrix finishes successfully.
+The TUI PTY smoke exercises the opt-in experimental TUI, rendered input, signal/resize handling and terminal restoration. Both product profiles run in the full five-target Linux/macOS/Windows matrix; the sanitizer job runs the GUI-SDL superset profile, including the TUI fallback. CDIN main's merged artifact-first candidate passed exact-head Native CI 11/11 in [run 47574944523](https://github.com/cdin-editor/cdin/actions/runs/47574944523) and Installed Product Acceptance 10/10 in [run 47574944471](https://github.com/cdin-editor/cdin/actions/runs/47574944471). The later live IME/PaneTree integration PR #153 also passed its exact-head 11/11 matrix in [run 47617454200](https://github.com/cdin-editor/cdin/actions/runs/47617454200) and is merged. The separate warm/offline second-install gate is being added in PR #155 and must pass before #121/#122 are closed.
 
 See [E2E verification](../tests/e2e/README.md) for per-platform evidence and remaining scenarios.
 
 ## 6. Sanitizers and resource testing
 
-The CI workflow has an Ubuntu full-stack ASan/UBSan job with leak detection. In the latest fully completed CDIN candidate run inspected, this job failed on the same live TUI PTY acceptance test as the Linux native job. Do not call the current sanitizer gate green; rerun after the Frontend request-lifecycle fix is merged and pinned.
+The CI workflow has an Ubuntu full-stack ASan/UBSan job with leak detection. The merged CDIN artifact-first implementation passed this gate in [run 47574944523](https://github.com/cdin-editor/cdin/actions/runs/47574944523); the merged live IME/PaneTree integration passed it again in [run 47617454200](https://github.com/cdin-editor/cdin/actions/runs/47617454200). These exact-head results supersede the earlier PTY failure snapshots below; those older failures remain historical evidence, not current status.
 
 A CDIN process memory benchmark and long-running soak test are not implemented. The real headless document workflow is integration coverage, not a performance measurement. See [Resource and soak benchmarks](../tests/bench/README.md). Do not treat queue capacity or a short smoke as memory measurement.
 
