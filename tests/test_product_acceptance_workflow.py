@@ -20,6 +20,13 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
             '"scripts/registry_artifact.py"',
             '"tests/test_registry_artifact.py"',
             '"tests/test_product_version.py"',
+            '"tests/test_immutable_product_release_workflow.py"',
+            '"README.md"',
+            '"CHANGELOG.md"',
+            '"SECURITY.md"',
+            '"docs/development/integration-status.md"',
+            '"docs/development/distribution.md"',
+            '.github/workflows/publish-beta.yml',
         ):
             with self.subTest(path=path):
                 self.assertIn(path, content)
