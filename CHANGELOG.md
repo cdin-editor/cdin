@@ -22,6 +22,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Route Windows Product Acceptance matrix commands through the installed MSYS2 UCRT64 shell using the matrix's job-level shell default; keep the version-selection step on Bash until MSYS2 is initialized.
+- Validate SemVer syntax and numeric prerelease leading-zero rules in direct CMake configurations, and clear a previously cached product-version override when a later build uses the default version.
+- Trigger Product Acceptance when its workflow contract test changes, so workflow behavior changes remain covered by the installed-product matrix.
 - Remove lowercase aliases for the uppercase Offline proxy variables; the case-colliding pairs caused GitHub Actions to reject Product Acceptance before creating its matrix jobs on case-insensitive Windows environments.
 - Isolate package test fixtures from the job-level `CDIN_PRODUCT_VERSION` so default-version smoke tests remain deterministic while Beta-specific tests opt in explicitly.
 
