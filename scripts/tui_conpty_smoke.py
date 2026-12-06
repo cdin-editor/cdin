@@ -42,7 +42,13 @@ return {
   end,
 }
 """
-RESTORE = (b"\x1b[?25h", b"\x1b[?2004l", b"\x1b[?1049l")
+# ConPTY's console host handles DEC private mode 1049 as an internal
+# alternate-screen-buffer transition. Its output pipe may expose the resulting
+# main-buffer repaint rather than the literal ESC[?1049l request, so that byte
+# sequence is not a valid assertion on this transport (microsoft/terminal#381,
+# closed by the alternate-buffer support work in microsoft/terminal#12561).
+# Keep checking the terminal-mode restorations that are directly observable.
+RESTORE = (b"\x1b[?25h", b"\x1b[?2004l")
 CREATE_UNICODE_ENVIRONMENT = 0x00000400
 EXTENDED_STARTUPINFO_PRESENT = 0x00080000
 PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE = 0x00020016
