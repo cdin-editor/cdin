@@ -216,11 +216,11 @@ jobs:
           print("Removed only disposable Registry workspaces; verified caches are preserved")
           PY
 
-      - name: Proxy environment diagnostic
+      - name: Reinstall the Kernel/logger SDK from its exact cached archive
         env:
           CDIN_OFFLINE: "1"
           HTTP_PROXY: http://127.0.0.1:9
           HTTPS_PROXY: http://127.0.0.1:9
           ALL_PROXY: http://127.0.0.1:9
           NO_PROXY: ""
-        run: echo probe
+        run: python scripts/deps.py --force
