@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Tests for configurable generated-work paths."""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from build_paths import ROOT as PATHS_ROOT, build_root, deps_root, dist_root, work_root  # noqa: E402
+
+
+class BuildPathsTests(unittest.TestCase):
+    def test_default_preserves_legacy_repository_local_layout(self) -> None:
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CDIN_WORK_ROOT", None)
+            self.assertEqual(PATHS_ROOT, ROOT)
+            self.assertEqual(work_root(), ROOT)
+            self.assertEqual(deps_root(), ROOT / ".deps")
+            self.assertEqual(build_root(), ROOT / "build")
+            self.assertEqual(dist_root(), ROOT / "dist")
+
+    def test_absolute_external_root_redirects_all_generated_trees(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="cdin-work-root-") as temporary:
+            external = Path(temporary).resolve()
+            with patch.dict(os.environ, {"CDIN_WORK_ROOT": str(external)}):
+                self.assertEqual(work_root(), external)
+                self.assertEqual(deps_root(), external / ".deps")
+                self.assertEqual(build_root(), external / "build")
+                self.assertEqual(dist_root(), external / "dist")
+
+    def test_relative_override_is_rejected(self) -> None:
+        with patch.dict(os.environ, {"CDIN_WORK_ROOT": ".cache/cdin"}):
+            with self.assertRaisesRegex(ValueError, "absolute path"):
+                work_root()
+
+    def test_path_inside_checkout_is_rejected(self) -> None:
+        with patch.dict(os.environ, {"CDIN_WORK_ROOT": str(ROOT / ".cache/cdin")}):
+            with self.assertRaisesRegex(ValueError, "outside the CDIN source checkout"):
+                work_root()
+
+    def test_checkout_root_itself_is_rejected(self) -> None:
+        with patch.dict(os.environ, {"CDIN_WORK_ROOT": str(ROOT)}):
+            with self.assertRaisesRegex(ValueError, "outside the CDIN source checkout"):
+                work_root()
+
+
+if __name__ == "__main__":
+    unittest.main()
