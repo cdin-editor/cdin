@@ -216,7 +216,7 @@ jobs:
           print("Removed only disposable Registry workspaces; verified caches are preserved")
           PY
 
-      - name: Reinstall SDK and full product using verified warm caches only
+      - name: Reinstall the Kernel/logger SDK from its exact cached archive
         env:
           CDIN_OFFLINE: "1"
           HTTP_PROXY: http://127.0.0.1:9
