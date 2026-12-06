@@ -20,8 +20,13 @@ import urllib.request
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+try:
+    from .build_paths import deps_root
+except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import deps_root
+
 LOCK = ROOT / "deps.lock"
-CACHE = ROOT / ".deps" / "cache" / "sdl3-sdk"
+CACHE = deps_root() / "cache" / "sdl3-sdk"
 REPOSITORY = "https://github.com/cdin-editor/cdin"
 MAX_ASSET_BYTES = 512 * 1024 * 1024
 MAX_EXPANDED_BYTES = 1024 * 1024 * 1024
@@ -743,7 +748,7 @@ def install_sdl3_sdk(prefix: Path, target: dict[str, str], *, lock_path: Path = 
 def main() -> int:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--prefix", type=Path, default=ROOT / ".deps" / "install")
+    parser.add_argument("--prefix", type=Path, default=deps_root() / "install")
     parser.add_argument("--target", choices=tuple(TARGETS))
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
