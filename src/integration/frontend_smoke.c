@@ -2169,6 +2169,52 @@ static int cdin_tui_parse_pending(cdin_tui_context *context, size_t budget,
     return 0;
 }
 
+#ifdef _WIN32
+static void cdin_tui_log_control_input(
+    cdin_tui_context *context, const uint8_t *bytes, size_t length)
+{
+    size_t index = 0u;
+    if (context == NULL || (bytes == NULL && length != 0u)) return;
+    while (index < length) {
+        size_t end;
+        size_t cursor;
+        char encoded[128];
+        size_t used = 0u;
+        if (bytes[index] == 0x1bu) {
+            end = index + 1u;
+            if (end < length && (bytes[end] == '[' || bytes[end] == 'O')) {
+                end++;
+                while (end < length && end - index <= 32u &&
+                       !(bytes[end] >= 0x40u && bytes[end] <= 0x7eu)) {
+                    end++;
+                }
+                if (end < length && end - index <= 32u) end++;
+            } else if (end < length) {
+                end++;
+            }
+        } else if (bytes[index] < 0x20u || bytes[index] == 0x7fu) {
+            end = index + 1u;
+        } else {
+            index++;
+            continue;
+        }
+
+        for (cursor = index; cursor < end && used + 4u < sizeof(encoded); cursor++) {
+            int written = snprintf(encoded + used, sizeof(encoded) - used,
+                                   "%s%02x", used == 0u ? "" : " ",
+                                   (unsigned int)bytes[cursor]);
+            if (written < 0 || (size_t)written >= sizeof(encoded) - used) break;
+            used += (size_t)written;
+        }
+        encoded[used] = '\\0';
+        MMLLOG_INFO(context->log->logger,
+                    "ConPTY input control sequence bytes=%s",
+                    encoded[0] != '\\0' ? encoded : "(truncated)");
+        index = end > index ? end : index + 1u;
+    }
+}
+#endif
+
 static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
     void *opaque, size_t max_items, size_t *out_processed)
 {
@@ -2233,16 +2279,7 @@ static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
         return CDIN_FRONTEND_TUI_IO_FAILURE;
     }
 #ifdef _WIN32
-    {
-        size_t index;
-        for (index = 0u; index < (size_t)amount; index++) {
-            if (bytes[index] == 0x13u || bytes[index] == 0x11u) {
-                MMLLOG_INFO(context->log->logger,
-                    "ConPTY control byte received: value=0x%02x batch_bytes=%llu",
-                    (unsigned int)bytes[index], (unsigned long long)amount);
-            }
-        }
-    }
+    cdin_tui_log_control_input(context, bytes, (size_t)amount);
 #endif
     if (cdin_frontend_input_parser_feed(&context->parser, bytes, (size_t)amount) ==
         CDIN_FRONTEND_INPUT_PARSER_LIMIT_EXCEEDED) {
