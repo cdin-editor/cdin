@@ -56,6 +56,11 @@ description = "Test bounded SDL3 source extraction and explicit developer-only o
 command = ["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_build_stack_sdl3.py"]
 timeout_seconds = 60
 
+[tasks.build-path-tests]
+description = "Test the external generated-work root and source-checkout containment policy"
+command = ["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_build_paths.py"]
+timeout_seconds = 60
+
 [tasks.pre-release-tests]
 description = "Test the source pre-release manifest against Registry artifact/source delivery semantics"
 command = ["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_pre_release.py"]
@@ -85,5 +90,5 @@ timeout_seconds = 240
 [tasks.pre-release]
 description = "Prepare verified CDIN source and installed-product development artifacts after full product checks"
 command = ["python3", "scripts/pre_release.py"]
-depends_on = ["check", "package", "bootstrap-tests", "sdk-bootstrap-tests", "registry-artifact-tests", "sdl3-source-tests", "pre-release-tests", "release-workflow-tests", "product-version-tests", "distribution-tests", "distribution"]
+depends_on = ["check", "package", "bootstrap-tests", "sdk-bootstrap-tests", "registry-artifact-tests", "sdl3-source-tests", "pre-release-tests", "release-workflow-tests", "product-version-tests", "distribution-tests", "build-path-tests", "distribution"]
 timeout_seconds = 300
