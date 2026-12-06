@@ -2,8 +2,9 @@
 
 ## Supported Versions
 
-CDIN is currently in pre-1.0 development (the in-tree CMake project version is
-0.2.0). No stable release series has been declared.
+CDIN `main` remains in pre-1.0 development (CMake project version `0.2.0`).
+The proposed `0.3.0-beta.1` installable candidate is under review and is not yet a
+published or supported release. No stable release series has been declared.
 
 | Source | Security-fix status |
 | --- | --- |

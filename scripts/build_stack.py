@@ -32,6 +32,36 @@ BUILD = ROOT / "build" / "stack"
 LOCK = ROOT / "deps.lock"
 
 
+PRODUCT_SEMVER = re.compile(
+    r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
+)
+
+
+def product_version_cmake_option(env: dict[str, str]) -> list[str]:
+    """Pass the full release tag version to CDIN, without a leading Git tag v."""
+    value = env.get("CDIN_PRODUCT_VERSION", "").strip()
+    if not value:
+        # A reused CMake build directory may still cache a previous prerelease.
+        # Remove that override so CMake falls back to project(VERSION) again.
+        return ["-UCDIN_PRODUCT_VERSION"]
+    if value.startswith("v"):
+        value = value[1:]
+    match = PRODUCT_SEMVER.fullmatch(value)
+    if match is None:
+        raise RuntimeError(f"CDIN_PRODUCT_VERSION is not valid SemVer: {value!r}")
+    prerelease = match.group(4)
+    if prerelease and any(
+        identifier.isdigit() and len(identifier) > 1 and identifier.startswith("0")
+        for identifier in prerelease.split(".")
+    ):
+        raise RuntimeError(
+            f"CDIN_PRODUCT_VERSION has a numeric prerelease identifier with a leading zero: {value!r}"
+        )
+    return [f"-DCDIN_PRODUCT_VERSION={value}"]
+
+
 def run(command: list[str], *, cwd: Path = ROOT, env: dict[str, str] | None = None) -> None:
     print("+", " ".join(command), flush=True)
     subprocess.run(command, cwd=cwd, env=env, check=True)
@@ -744,6 +774,7 @@ def main() -> int:
          f"-DCDIN_REGISTRY_PROFILE={PROFILE}",
          f"-DCDIN_REGISTRY_WORKSPACE={WORKSPACE}",
          f"-DCDIN_BACKEND_PACKAGE_VERSION={pinned_package_version('backend')}",
+         *product_version_cmake_option(env),
          *frontend_cmake_options,
          "-DCDIN_INSTALL_RUNTIME=ON",
          f"-DCDIN_ENABLE_GUI_SDL={'ON' if gui_enabled else 'OFF'}",

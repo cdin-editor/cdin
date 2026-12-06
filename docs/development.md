@@ -15,7 +15,7 @@ The [Architecture](architecture.md) document describes ownership and runtime beh
 | `src/cli/` | Small launcher argument parser. |
 | `src/diagnostics/` | CDIN logger adapter and Backend log callback. |
 | `include/cdin/` | Private headers shared by launcher modules. |
-| `scripts/deps.py` | Download, validate and atomically install the pinned Kernel 1.2.1 + logger 0.1.0 SDK Release package. |
+| `scripts/deps.py` | Download, validate and atomically install the pinned Kernel 1.2.3 + logger 0.1.0 SDK Release package. |
 | `scripts/registry.py` | Acquire the pinned Registry Release binary/Catalog by default; validate, resolve, prepare, verify and replay the component workspace. Its explicit `--source-build` switch is for Registry development only. |
 | `scripts/registry_version.py` | Read package versions from the Resolved Manifest for CMake package checks. |
 | `scripts/build_stack.py` | Artifact-only consumer orchestration; source-delivered components are accepted only under the explicit developer/CI opt-in. |
@@ -90,7 +90,7 @@ make install
 CDIN_FRONTEND_VARIANT=gui-sdl make install
 ```
 
-This path does not clone component repositories or build component sources. Registry resolves only the published, digest-pinned artifacts; CDIN stages their verified packages and builds the Composition Root. The selected Registry 1.0.1, Runtime 1.0.0, Backend 1.2.2, Frontend 1.2.2 and GUI-only SDL3 SDK 3.4.16 releases are published and consumed by the merged main path. It still fails closed on any missing or mismatched asset and never silently falls back to source delivery.
+This path does not clone component repositories or build component sources. Registry resolves only the published, digest-pinned artifacts; CDIN stages their verified packages and builds the Composition Root. Merged `main` still consumes Runtime 1.0.0. Beta candidate [PR #162](https://github.com/cdin-editor/cdin/pull/162) updates the static Catalog and `deps.lock` to the immutable Runtime 1.1.0 metadata asset/digest; its exact-head Product Acceptance has created ten jobs, but all are queued and no pass is claimed. The candidate sets CMake's numeric project base to `0.3.0` and passes full `CDIN_PRODUCT_VERSION=0.3.0-beta.1` through the build and packaging path. The normal consumer path still fails closed on missing/mismatched assets and never silently falls back to source delivery.
 
 **Current hybrid developer/CI path:**
 
@@ -101,7 +101,7 @@ make stack-gui-dev
 
 The developer targets build/test the pinned Registry source and explicitly allow source delivery for components whose package Releases are not published yet.
 
-The merged consumer profile reuses the published Kernel 1.2.3 SDK plus logger C API 0.1.0, Runtime 1.0.0 module archive, Backend 1.2.2 package, Frontend Core/TUI/GUI-SDL 1.2.2 packages, Registry 1.0.1 executable and (GUI-SDL only) SDL3 SDK 3.4.16. The normal `make install` path resolves and stages those exact artifacts; it builds only the CDIN Composition Root.
+The current `main` consumer profile reuses Kernel 1.2.3 plus logger C API 0.1.0, Runtime 1.0.0, Backend 1.2.2, Frontend Core/TUI/GUI-SDL 1.2.2, Registry 1.0.1 and (GUI-SDL only) SDL3 SDK 3.4.16. Beta candidate PR #162 changes only the product Catalog's Runtime pin to immutable v1.1.0; package version 1.1.0 remains separate from Host API/Extension Contract 1.0.0. The Beta candidate uses project base `0.3.0` and full product version `0.3.0-beta.1`. The normal `make install` path resolves and stages exact artifacts; it builds only the CDIN Composition Root.
 
 The explicit `*-dev` targets remain for contributors and CI that need a Registry source build or deliberate source-delivery overrides. They are separate from normal consumer installation; do not infer missing artifact publication from their continued existence.
 
@@ -216,3 +216,31 @@ Keep Composition Root code small. A resource created by CDIN must have one clean
 The active branch is `feature/complete-composition-root-rewrite`. Use Gix according to `.gix/config`. Keep commits focused and descriptive. Do not force-push or merge the PR without explicit authorization.
 
 Before submitting a change, record the actual commands run and their results. List unavailable platform checks, benchmarks and workflows as `NOT RUN`, with a reason.
+
+
+## Beta candidate version identity
+
+The next intended installable release is `v0.3.0-beta.1`, not `v1.0.0-beta` or `v0.1.0-beta`. The current `main` branch remains at project version `0.2.0`; Beta PR #162 moves the CMake numeric base to `0.3.0`. The full prerelease version is carried separately using `CDIN_PRODUCT_VERSION`:
+
+- branch/developer builds default to `cdin 0.3.0`;
+- the `release/**` Beta candidate build sets `CDIN_PRODUCT_VERSION=0.3.0-beta.1`;
+- the CLI `--version`, installed archive filename and machine-readable distribution manifest must all report the same full version.
+
+The configure helper and pinned-stack builder validate SemVer and reject numeric prerelease identifiers with leading zeroes. A Beta tag must not be created until exact-head Product Acceptance and the versioned artifact publisher are ready.
+
+## Product Acceptance concurrency and offline environment
+
+Product Acceptance must create exactly ten installed-product jobs: five supported targets multiplied by TUI and GUI-SDL. It uses a static Bash shell and lets the MSYS2 setup action initialize UCRT64 on Windows. Offline verification sets the uppercase proxy variables only (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`); do not add lowercase aliases in the same step because names collide on case-insensitive Windows environments. Each run has its own concurrency identity; only obsolete pull-request revisions may cancel older PR matrices.
+
+A queued ten-job matrix is not a pass. Require all ten jobs to complete and their artifacts to verify before reporting installed-product acceptance.
+
+
+### Producing the final Beta artifact set
+
+The Product Acceptance run on the release-branch PR is a **pre-merge gate only**. Do not promote its artifacts. Once the PR is merged and the exact accepted commit is on `main`, manually dispatch **Product Acceptance** from that `main` ref with:
+
+```text
+product_version = 0.3.0-beta.1
+```
+
+That run builds and verifies the ten installed-product bundles with the full Beta version embedded in the CLI, archive filenames and distribution manifests. Record its run ID, attempt and exact source SHA. The immutable `v0.3.0-beta.1` tag must then point to the same SHA, and Pipeline #41 promotes only that exact successful workflow-dispatch run. The ordinary push-to-`main` matrix uses the numeric project version and is not the final Beta artifact set.

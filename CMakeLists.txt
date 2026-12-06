@@ -1,5 +1,31 @@
 cmake_minimum_required(VERSION 3.22)
-project(cdin VERSION 0.2.0 LANGUAGES C)
+project(cdin VERSION 0.3.0 LANGUAGES C)
+
+# CMake's project VERSION is the numeric compatibility baseline. The full
+# product SemVer may additionally carry a prerelease/build identifier.
+set(CDIN_PRODUCT_VERSION "${PROJECT_VERSION}" CACHE STRING
+    "Full CDIN product SemVer, including an optional prerelease identifier")
+set(_CDIN_PRODUCT_SEMVER_REGEX
+    "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-([0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*))?(\\+([0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*))?$")
+if(NOT CDIN_PRODUCT_VERSION MATCHES "${_CDIN_PRODUCT_SEMVER_REGEX}")
+    message(FATAL_ERROR "CDIN_PRODUCT_VERSION is not valid SemVer: ${CDIN_PRODUCT_VERSION}")
+endif()
+
+# SemVer forbids leading zeroes only in numeric prerelease identifiers.
+# Build metadata is intentionally exempt from this rule.
+string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+-([^+]+)" _CDIN_PRERELEASE_MATCH
+    "${CDIN_PRODUCT_VERSION}")
+if(_CDIN_PRERELEASE_MATCH)
+    set(_CDIN_PRERELEASE "${CMAKE_MATCH_1}")
+    string(REPLACE "." ";" _CDIN_PRERELEASE_IDENTIFIERS "${_CDIN_PRERELEASE}")
+    foreach(_CDIN_IDENTIFIER IN LISTS _CDIN_PRERELEASE_IDENTIFIERS)
+        if(_CDIN_IDENTIFIER MATCHES "^[0-9]+$" AND
+           _CDIN_IDENTIFIER MATCHES "^0[0-9]+$")
+            message(FATAL_ERROR
+                "CDIN_PRODUCT_VERSION has a numeric prerelease identifier with a leading zero: ${CDIN_PRODUCT_VERSION}")
+        endif()
+    endforeach()
+endif()
 
 include(GNUInstallDirs)
 include(CTest)
@@ -101,7 +127,7 @@ target_include_directories(cdin PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_features(cdin PRIVATE c_std_11)
 target_compile_definitions(cdin PRIVATE
-    CDIN_VERSION="${PROJECT_VERSION}"
+    CDIN_VERSION="${CDIN_PRODUCT_VERSION}"
     CDIN_DEFAULT_RUNTIME_ROOT="${CMAKE_INSTALL_FULL_DATADIR}/cdin/lua")
 foreach(required_frontend_target IN ITEMS cdin::frontend_core cdin::frontend_ui_tui)
     if(NOT TARGET ${required_frontend_target})
@@ -188,7 +214,7 @@ if(BUILD_TESTING)
                 0 "Usage:" "-" --help)
     add_test(NAME cdin_cli_version
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/assert_cli.py"
-                0 "cdin 0.2.0" "-" --version)
+                0 "cdin ${CDIN_PRODUCT_VERSION}" "-" --version)
     add_test(NAME cdin_cli_help_describes_frontend_modes
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/assert_cli.py"
                 0 "headless|tui" "-" --help)

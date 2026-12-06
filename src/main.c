@@ -40,7 +40,7 @@
 #endif
 
 #ifndef CDIN_VERSION
-#define CDIN_VERSION "0.2.0"
+#define CDIN_VERSION "0.3.0"
 #endif
 #ifndef CDIN_DEFAULT_RUNTIME_ROOT
 #define CDIN_DEFAULT_RUNTIME_ROOT "./lua"

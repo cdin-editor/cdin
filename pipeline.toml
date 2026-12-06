@@ -66,6 +66,11 @@ description = "Verify legacy release repair workflows preserve immutable tags an
 command = ["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_release_workflow_safety.py"]
 timeout_seconds = 60
 
+[tasks.product-version-tests]
+description = "Verify full product SemVer across configure, stack build and distribution paths"
+command = ["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_product_version.py"]
+timeout_seconds = 60
+
 [tasks.distribution-tests]
 description = "Test installed application archive provenance, safe extraction and product launch verification"
 command = ["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_package_distribution.py"]
@@ -80,5 +85,5 @@ timeout_seconds = 240
 [tasks.pre-release]
 description = "Prepare verified CDIN source and installed-product development artifacts after full product checks"
 command = ["python3", "scripts/pre_release.py"]
-depends_on = ["check", "package", "bootstrap-tests", "sdk-bootstrap-tests", "registry-artifact-tests", "sdl3-source-tests", "pre-release-tests", "release-workflow-tests", "distribution-tests", "distribution"]
+depends_on = ["check", "package", "bootstrap-tests", "sdk-bootstrap-tests", "registry-artifact-tests", "sdl3-source-tests", "pre-release-tests", "release-workflow-tests", "product-version-tests", "distribution-tests", "distribution"]
 timeout_seconds = 300

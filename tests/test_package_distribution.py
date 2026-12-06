@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import sys
+import tarfile
 import tempfile
 import tomllib
 import unittest
@@ -59,7 +60,7 @@ class InstalledDistributionTests(unittest.TestCase):
             self.executable.write_text(
                 "#!/bin/sh\n"
                 "case \"$1\" in\n"
-                "  --version) echo 'cdin 0.2.0'; exit 0 ;;\n"
+                "  --version) echo 'cdin 0.3.0'; exit 0 ;;\n"
                 "  --check) app_root=$(CDPATH= cd -- \"$(dirname \"$0\")/..\" && pwd); test -d \"$app_root/share/cdin/lua\"; exit $? ;;\n"
                 "  *) exit 2 ;;\n"
                 "esac\n",
@@ -153,17 +154,27 @@ class InstalledDistributionTests(unittest.TestCase):
         path.write_text(json.dumps(manifest, sort_keys=True) + "\n", encoding="utf-8")
         return path
 
-    def package(self, *, profile: str = "tui", run_smoke: bool | None = None) -> dict:
+    def package(
+        self,
+        *,
+        profile: str = "tui",
+        run_smoke: bool | None = None,
+        product_version: str = "",
+    ) -> dict:
         if run_smoke is None:
             run_smoke = os.name != "nt"
-        return package_distribution(
-            prefix=self.prefix,
-            workspace=self.workspace,
-            output_directory=self.output,
-            profile=profile,
-            source_revision="a" * 40,
-            run_smoke=run_smoke,
-        )
+        # CI sets CDIN_PRODUCT_VERSION for the whole release-candidate job.
+        # Keep ordinary fixture tests on the numeric project version unless a
+        # test explicitly opts into a tagged product version.
+        with patch.dict(os.environ, {"CDIN_PRODUCT_VERSION": product_version}):
+            return package_distribution(
+                prefix=self.prefix,
+                workspace=self.workspace,
+                output_directory=self.output,
+                profile=profile,
+                source_revision="a" * 40,
+                run_smoke=run_smoke,
+            )
 
     def test_packages_installed_prefix_and_verifies_manifest_checksums(self) -> None:
         result = self.package()
@@ -188,6 +199,33 @@ class InstalledDistributionTests(unittest.TestCase):
             self.assertEqual(build_info["source_commit"], "a" * 40)
             self.assertTrue((extracted / "LICENSE").is_file())
             self.assertTrue((extracted / "NOTICE").is_file())
+
+    def test_beta_product_version_is_embedded_in_archive_and_manifest(self) -> None:
+        if os.name == "nt":
+            self.skipTest("the fixture executable is not a Windows PE binary")
+        script = self.executable.read_text(encoding="utf-8")
+        self.executable.write_text(
+            script.replace("cdin 0.3.0", "cdin 0.3.0-beta.1"),
+            encoding="utf-8",
+        )
+        result = self.package(run_smoke=True, product_version="v0.3.0-beta.1")
+        archive = Path(result["archive"])
+        manifest = json.loads(Path(result["manifest"]).read_text(encoding="utf-8"))
+        self.assertTrue(archive.name.startswith("cdin-0.3.0-beta.1-"))
+        self.assertEqual(manifest["version"], "0.3.0-beta.1")
+        with tarfile.open(archive, "r:gz") as bundle:
+            info_name = next(
+                name for name in bundle.getnames()
+                if name.endswith("/BUILD-INFO.json")
+            )
+            info_stream = bundle.extractfile(info_name)
+            self.assertIsNotNone(info_stream)
+            build_info = json.loads(info_stream.read().decode("utf-8"))
+        self.assertEqual(build_info["product_version"], "0.3.0-beta.1")
+
+    def test_rejects_invalid_beta_semver_override(self) -> None:
+        with self.assertRaisesRegex(DistributionError, "leading zero"):
+            self.package(run_smoke=False, product_version="0.3.0-beta.01")
 
     def test_tui_distribution_rejects_sdl3(self) -> None:
         library = self.prefix / "lib" / "libSDL3.a"
@@ -339,7 +377,7 @@ class InstalledDistributionTests(unittest.TestCase):
         self.executable.write_text(
             "#!/bin/sh\n"
             "case \"$1\" in\n"
-            "  --version) echo 'cdin 0.2.0'; exit 0 ;;\n"
+            "  --version) echo 'cdin 0.3.0'; exit 0 ;;\n"
             "  --check) exit 9 ;;\n"
             "  *) exit 2 ;;\n"
             "esac\n",

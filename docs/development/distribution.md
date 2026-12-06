@@ -11,7 +11,7 @@ The archive is created from the actual installed prefix at `.deps/install`, not 
 - the exact Registry Resolved Manifest under `share/cdin/registry-manifest.json`;
 - `BUILD-INFO.json`, `LICENSE` and `NOTICE`.
 
-Linux and macOS use `.tar.gz`; Windows UCRT64 uses `.zip`. The filename includes the project version, target OS/architecture and profile, for example `cdin-0.2.0-linux-x86_64-tui.tar.gz`. CDIN's CMake/project version is still `0.2.0`; it must not be labelled `1.0.0` before the Stable release gates pass.
+Linux and macOS use `.tar.gz`; Windows UCRT64 uses `.zip`. The filename includes the full product SemVer, target OS/architecture and profile. `main` still produces the `0.2.0` development identity; Beta PR #162 uses CMake's numeric base `0.3.0` plus `CDIN_PRODUCT_VERSION=0.3.0-beta.1`, for example `cdin-0.3.0-beta.1-linux-x86_64-tui.tar.gz`. The extracted CLI, archive name, `BUILD-INFO.json` and distribution manifest must carry the same full product version. The Beta is a prerelease, not a declaration of `1.0.0` Stable compatibility.
 
 The adjacent `.sha256` file hashes the archive. The adjacent `.manifest.json` binds its exact size and digest to the source commit, target ABI, profile, Registry version, Catalog metadata identities, Registry Manifest digest, component Release metadata and artifact/source provenance, environment contracts, build dependencies and CI run identity.
 
@@ -19,7 +19,7 @@ The Kernel dependency is the immutable **Kernel v1.2.3** target SDK, tag commit 
 
 GUI-SDL uses the published immutable **SDL3 SDK 3.4.16** Release, tag `sdl3-sdk-v3.4.16`, tag-resolved commit `d249122c51acbab7262a6cd1e675922fd043bac7`. All five target archives and checksum sidecars are pinned in `deps.lock`. The producer-only SDL source archive is separately pinned for the explicit SDK publishing workflow; ordinary GUI-SDL consumers use the prebuilt SDK. TUI must not download, stage or link SDL3.
 
-The active CDIN PR #149 candidate selects Backend and Frontend 1.2.2 plus Runtime 1.0.0 from the same-tag Registry Catalog. The Registry consumer pin is still the published immutable **v1.0.0** binary; it has a known Manifest schema-floor defect when ADR-0028 Release-discovery provenance is serialized. Registry PR #75 fixes the schema logic on Registry main, but the corrected immutable **v1.0.1** tag/Release assets have not yet been published. Do not claim the candidate is clean-consumer accepted until the Registry v1.0.1 Release is verified and CDIN consumes it successfully.
+Current CDIN `main` consumes immutable Registry 1.0.1, Backend/Frontend 1.2.2, Kernel 1.2.3 and Runtime 1.0.0. Runtime v1.1.0 is published at [its immutable Release](https://github.com/cdin-editor/runtime/releases/tag/v1.1.0); Beta candidate [PR #162](https://github.com/cdin-editor/cdin/pull/162) carries the static Catalog/lock update to its metadata SHA-256. Product Acceptance on the latest PR head [47646957170](https://github.com/cdin-editor/cdin/actions/runs/47646957170) has created ten jobs (one active, nine queued); no install or offline pass is claimed. Registry 1.0.1 is already the verified consumer executable.
 
 ## Build and verification
 
@@ -52,3 +52,17 @@ These archives are **development-build artifacts**, not stable releases, rolling
 The product remains DEVELOPMENT until artifact-first component Releases, supported product launch/E2E, Unicode shaping and Persian/Arabic presentation, IME and PaneTree product gates, clean-machine dependency handling, and actual rolling/versioned product release acceptance have passed.
 
 See [integration status](integration-status.md), [installation](../installation.md) and [CDIN #111](https://github.com/cdin-editor/cdin/issues/111).
+
+
+## Beta release identity and promotion boundary
+
+The next intended product candidate is `v0.3.0-beta.1`. Its CMake project base is `0.3.0`; the full version is explicitly passed as `CDIN_PRODUCT_VERSION=0.3.0-beta.1`. The packaged executable's `--version`, archive filename and distribution manifest must all agree. Product Acceptance must pass all ten target/profile jobs on the exact candidate commit, including the second full Offline `make install`, before those CI artifacts can be promoted.
+
+The existing `v0.3.0-alpha.1` is a source-only archive with `installable_application: false`; it is not the installable Beta product. The reusable immutable artifact publisher is implemented in [Pipeline PR #43](https://github.com/m-mdy-m/pipeline/pull/43), with the CDIN manual caller in `.github/workflows/publish-beta.yml` pinned to commit `0a7ecbbb77421e541cf3820f6384c407c792f997` and tracked by [#161](https://github.com/cdin-editor/cdin/issues/161). Pipeline PR #43's Repository CI, reusable workflow dry-run, GitHub Release dry-run, CodeQL, dependency review, Scorecard and Actions security checks are green on its current head; the PR remains open pending merge. Do not invoke the caller before merge and a successful post-merge exact-head Product Acceptance run. Do not create the Beta tag or GitHub Release from a source snapshot, partial/queued matrix or unverified artifact set.
+
+
+### Exact Beta artifact production and promotion
+
+The release-branch PR matrix validates the candidate but is not the source of the published Beta bundles. After merge, manually run Product Acceptance on the exact accepted `main` commit with workflow-dispatch input `product_version=0.3.0-beta.1`. Require all ten target/profile jobs to complete and independently verify each archive, checksum sidecar, distribution manifest and embedded Registry Resolved Manifest.
+
+Record the successful run ID, attempt and source SHA. Create the immutable `v0.3.0-beta.1` tag at that exact SHA; then use CDIN's `.github/workflows/publish-beta.yml` to invoke the reusable publisher from Pipeline PR #43 against that same workflow-dispatch run. The tag must not point at a different merge/squash commit, and the publisher must reject any source run or tag SHA mismatch. A regular push-to-`main` Product Acceptance uses the base version and is not the final Beta release artifact set.

@@ -5,11 +5,36 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SEMVER = re.compile(
+    r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
+)
+
+
+def product_version_from_environment() -> str | None:
+    """Return a validated full product version override, if the build is tagged."""
+    value = os.environ.get("CDIN_PRODUCT_VERSION", "").strip()
+    if not value:
+        return None
+    if value.startswith("v"):
+        value = value[1:]
+    match = SEMVER.fullmatch(value)
+    if match is None:
+        raise ValueError(f"CDIN_PRODUCT_VERSION is not valid SemVer: {value!r}")
+    prerelease = match.group(4)
+    if prerelease and any(
+        identifier.isdigit() and len(identifier) > 1 and identifier.startswith("0")
+        for identifier in prerelease.split(".")
+    ):
+        raise ValueError(f"CDIN_PRODUCT_VERSION has a numeric prerelease identifier with a leading zero: {value!r}")
+    return value
 
 
 def selected_package_version(
@@ -72,6 +97,9 @@ def main() -> int:
         f"-DCDIN_FRONTEND_PACKAGE_VERSION={frontend_version}",
         f"-DCDIN_ENABLE_GUI_SDL={gui_enabled}",
     ]
+    product_version = product_version_from_environment()
+    if product_version is not None:
+        command.append(f"-DCDIN_PRODUCT_VERSION={product_version}")
     print("+", " ".join(command), flush=True)
     subprocess.run(command, cwd=ROOT, check=True)
     return 0

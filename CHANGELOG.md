@@ -9,7 +9,24 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Prepare the installable `0.3.0-beta.1` candidate with full SemVer propagation through CMake, CLI, `BUILD-INFO.json`, archive names and distribution manifests; the final published artifacts must come from an exact-SHA Product Acceptance dispatch on merged `main`.
+- Add a manual `publish-beta.yml` caller that promotes only the exact successful `main` Product Acceptance run; its reusable immutable verifier/publisher is under review in Pipeline PR #43 and does not create a tag or Release before all ten artifact sets are independently verified.
+- The reusable immutable publisher in Pipeline PR #43 now passes its Repository CI, reusable workflow dry-run, GitHub Release dry-run and security checks; CDIN's caller is pinned to that implementation but remains gated until the PR merges and the final post-merge Product Acceptance run passes.
+- Keep release candidates on the PR-to-main Product Acceptance path and reserve the `main` push/manual dispatch paths for final acceptance; this avoids duplicate branch-push matrices.
+
+- Pin the CDIN-owned static Product Catalog to the published Runtime v1.1.0 module metadata asset and refresh the Catalog SHA-256 in `deps.lock`. Runtime package version 1.1.0 remains compatible with Runtime Host API and Extension Contract 1.0.0; the new `view.split` command remains gated on downstream CDIN product acceptance.
+- Prepare full product SemVer transport for the next installable candidate `0.3.0-beta.1`: CMake base `0.3.0`, with the full prerelease value carried into the CLI, installed archive name and distribution manifest. Product Acceptance accepts a manual `product_version` input so the final ten-way artifact set can be produced from the exact merged `main` SHA; the Beta tag/Release remains gated on that run and immutable artifact promotion.
+
+
 ### Fixed
+
+- Route Windows Product Acceptance matrix commands through the installed MSYS2 UCRT64 shell using the matrix's job-level shell default; keep the version-selection step on Bash until MSYS2 is initialized.
+- Validate SemVer syntax and numeric prerelease leading-zero rules in direct CMake configurations, and clear a previously cached product-version override when a later build uses the default version.
+- Trigger Product Acceptance when its workflow contract test changes, so workflow behavior changes remain covered by the installed-product matrix.
+- Remove lowercase aliases for the uppercase Offline proxy variables; the case-colliding pairs caused GitHub Actions to reject Product Acceptance before creating its matrix jobs on case-insensitive Windows environments.
+- Isolate package test fixtures from the job-level `CDIN_PRODUCT_VERSION` so default-version smoke tests remain deterministic while Beta-specific tests opt in explicitly.
 
 - Replace CDIN product `release_sources` discovery with a checked-in immutable `entries` Catalog for the exact selected component versions. Each entry binds a canonical public Release Metadata URL to its GitHub-published SHA-256; `deps.lock` pins the Catalog file digest and the bootstrap verifies it before every Registry invocation.
 - Remove cross-repository GitHub Release API discovery from native CI, sanitizer and Product Acceptance. Product resolution now consumes the static Catalog and requires no `CDIN_GITHUB_READ_TOKEN` / `REGISTRY_GITHUB_API_TOKEN`; same-repository GitHub CLI operations retain the separate `GH_TOKEN`.

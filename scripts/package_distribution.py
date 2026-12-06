@@ -28,6 +28,11 @@ MAX_MEMBER_BYTES = 512 * 1024 * 1024
 MAX_TOTAL_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
 MAX_ARCHIVE_MEMBERS = 100000
 HEX_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+SEMVER = re.compile(
+    r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
+)
 
 
 class DistributionError(RuntimeError):
@@ -650,6 +655,22 @@ def package_distribution(
     if version_match is None:
         raise DistributionError("could not read CDIN project version from CMakeLists.txt")
     version = version_match.group(1)
+    override = os.environ.get("CDIN_PRODUCT_VERSION", "").strip()
+    if override:
+        if override.startswith("v"):
+            override = override[1:]
+        version_match_override = SEMVER.fullmatch(override)
+        if version_match_override is None:
+            raise DistributionError(f"CDIN_PRODUCT_VERSION is not valid SemVer: {override!r}")
+        prerelease = version_match_override.group(4)
+        if prerelease and any(
+            identifier.isdigit() and len(identifier) > 1 and identifier.startswith("0")
+            for identifier in prerelease.split(".")
+        ):
+            raise DistributionError(
+                f"CDIN_PRODUCT_VERSION has a numeric prerelease identifier with a leading zero: {override!r}"
+            )
+        version = override
     executable = prefix / "bin" / ("cdin.exe" if os.name == "nt" else "cdin")
     runtime = prefix / "share" / "cdin" / "lua"
     if not executable.is_file() or not runtime.is_dir():

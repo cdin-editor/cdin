@@ -1,0 +1,54 @@
+name: Publish verified CDIN Beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful Product Acceptance workflow_dispatch run ID on main"
+        required: true
+        type: string
+      source_sha:
+        description: "Exact 40-character main commit tested by that run"
+        required: true
+        type: string
+      product_version:
+        description: "Full SemVer recorded by Product Acceptance"
+        required: true
+        default: "0.3.0-beta.1"
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+  id-token: write
+  attestations: write
+  artifact-metadata: write
+
+jobs:
+  publish:
+    name: Verify and publish the exact accepted Beta artifacts
+    if: github.ref == 'refs/heads/main'
+    uses: m-mdy-m/pipeline/.github/workflows/versioned-product-release.yml@0a7ecbbb77421e541cf3820f6384c407c792f997
+    with:
+      pipeline-ref: 0a7ecbbb77421e541cf3820f6384c407c792f997
+      repository: ${{ github.repository }}
+      source-run-id: ${{ inputs.source_run_id }}
+      source-workflow-path: .github/workflows/product-acceptance.yml
+      source-sha: ${{ inputs.source_sha }}
+      product-version: ${{ inputs.product_version }}
+      product-prefix: cdin
+      artifact-pattern: "cdin-installed-product-*"
+      expected-target-profiles: >-
+        [{"target":"linux-x86_64","profile":"tui"},
+         {"target":"linux-x86_64","profile":"gui-sdl"},
+         {"target":"linux-arm64","profile":"tui"},
+         {"target":"linux-arm64","profile":"gui-sdl"},
+         {"target":"macos-x86_64","profile":"tui"},
+         {"target":"macos-x86_64","profile":"gui-sdl"},
+         {"target":"macos-arm64","profile":"tui"},
+         {"target":"macos-arm64","profile":"gui-sdl"},
+         {"target":"windows-x86_64","profile":"tui"},
+         {"target":"windows-x86_64","profile":"gui-sdl"}]
+      attest-release: true
+    secrets:
+      release-token: ${{ secrets.CDIN_RELEASE_TOKEN }}

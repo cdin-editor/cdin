@@ -18,7 +18,7 @@ make stack-dev
 
 This is the explicit hybrid developer path: Registry is built from its pinned source revision, and Runtime/Frontend source delivery is enabled only for development/CI. Component sources are checked out under `.deps/src/`; build trees and installed dependencies are placed under `.deps/`.
 
-The normal consumer command is `make install`. It is artifact-only. The open CDIN PR [#149](https://github.com/cdin-editor/cdin/pull/149) updates the consumer lock to Kernel 1.2.3, Runtime 1.0.0, Backend 1.2.2, Frontend 1.2.2, the immutable Registry 1.0.1 executable and the five-target SDL3 SDK 3.4.16 for GUI-SDL. The PR also uses CDIN's own immutable static Product Catalog (`entries` model), digest-pinned in `deps.lock`; it does not invoke dynamic cross-repository Release discovery for the product graph. Its exact-head Product Acceptance run [47571266616](https://github.com/cdin-editor/cdin/actions/runs/47571266616) passed all ten target/profile installed-product jobs, and SDL3 run [47571266640](https://github.com/cdin-editor/cdin/actions/runs/47571266640) passed all five SDK targets. Exact-head native CI [47571266639](https://github.com/cdin-editor/cdin/actions/runs/47571266639) has passed 8 of 11 jobs; the remaining three GUI-SDL jobs were still queued at this documentation checkpoint. PR #149 is not merged, so `main` has not yet adopted the new consumer lock. Do not treat the developer-source path or these installation checks as evidence that CDIN is a finished interactive editor or ready for Stable release.
+The normal consumer command is `make install`. It is artifact-only. This Beta candidate branch pins the static Product Catalog and immutable Registry 1.0.1, Kernel 1.2.3, Runtime 1.1.0, Backend 1.2.2, Frontend 1.2.2 and GUI-only SDL3 SDK 3.4.16. The pre-candidate `main` baseline used Runtime 1.0.0; PR [#162](https://github.com/cdin-editor/cdin/pull/162) advances the Catalog metadata digest and `deps.lock` together to the published Runtime 1.1.0 module metadata. The candidate product version is `0.3.0-beta.1` (CMake base `0.3.0`); the Host API and Extension Contract remain `1.0.0`. Product Acceptance must pass all ten target/profile jobs on the exact candidate SHA before merge. Warm/offline reinstall, clean no-Go/no-Git bootstrap and WSL-specific acceptance remain separate gates under CDIN [#158](https://github.com/cdin-editor/cdin/issues/158).
 
 The installed executable is:
 
@@ -111,3 +111,13 @@ The following are not currently available as verified product deliverables:
 - a versioned product release workflow connected to the verified ten target/profile archives, immutable Registry Manifest, checksums and release provenance.
 
 Do not distribute the current `--check` executable or experimental TUI as a completed interactive editor. Track the remaining work in [Integration status](development/integration-status.md) and [issue #111](https://github.com/cdin-editor/cdin/issues/111).
+
+
+## Beta candidate status
+
+The intended next installable prerelease is `v0.3.0-beta.1`; it has not been published. The existing `v0.3.0-alpha.1` is source-only and is not an application installer. Do not install or advertise the Beta until [PR #162](https://github.com/cdin-editor/cdin/pull/162) passes exact-head Native CI, SDL3 and the full ten-job Product Acceptance, and [CDIN #161](https://github.com/cdin-editor/cdin/issues/161)/[Pipeline #41](https://github.com/m-mdy-m/pipeline/issues/41) provide a verified immutable product publisher. Lua 5.4 is still an external host dependency for the current installed distribution and must be listed as a prerequisite.
+
+
+## Beta artifact and installation status
+
+The release-branch PR Product Acceptance run is only the pre-merge check. After merge, the final installable Beta artifacts must come from a manual Product Acceptance run on the exact `main` SHA with `product_version=0.3.0-beta.1`; its ten jobs must pass and produce verified archive/checksum/Manifest sets. Pipeline #41 then promotes that exact run to a tag-backed prerelease whose tag points to the same SHA. This workflow has not yet been completed, so there is no installable `v0.3.0-beta.1` release to download.

@@ -1,10 +1,36 @@
-# Current integration status — 2026-12-06 (after CDIN PR #149 merge)
+# Current integration status — 2026-12-06 (Beta candidate PR #162; Runtime v1.1.0 published)
 
-**Product state: DEVELOPMENT — NOT PRODUCT READY.** The artifact-first dependency stack is now merged and the ten-way installed-product matrix is green. This does not make the interactive editor or the CDIN 1.0.0 Stable release ready.
+**Product state: DEVELOPMENT — NOT PRODUCT READY.** The previously merged artifact-first dependency graph on the older Runtime 1.0.0 main line passed its ten-way clean-install matrix. That historical result does not validate the current Runtime 1.1.0 Beta candidate, the new full offline reinstall, or the interactive editor. The Beta candidate remains unaccepted.
+
+
+## Installable Beta candidate — `v0.3.0-beta.1`
+
+**Current disposition: NOT READY TO PUBLISH.** The intended next release is `v0.3.0-beta.1`. The existing `v0.3.0-alpha.1` is a source-only architectural snapshot and remains immutable. CDIN `main` is still version `0.2.0` and Runtime 1.0.0; [PR #162](https://github.com/cdin-editor/cdin/pull/162) proposes the CMake base version `0.3.0`, full product SemVer `0.3.0-beta.1`, and immutable Runtime 1.1.0 Catalog pin.
+
+| Gate | Exact current evidence | Status |
+| --- | --- | --- |
+| Runtime 1.1.0 | Published immutable [Release](https://github.com/cdin-editor/runtime/releases/tag/v1.1.0); exact tag commit `d000ede41f67af0d4cd01863ed84c3b467a2144e` | Published |
+| Runtime Catalog/lock consumption | [CDIN PR #162](https://github.com/cdin-editor/cdin/pull/162): Runtime 1.1.0 metadata and digest are in the candidate Catalog/lock; direct CMake SemVer validation and cache-reset fixes are added | Implemented in open PR; exact-head acceptance pending |
+| Product Acceptance | Latest complete matrix [run 47647201960](https://github.com/cdin-editor/cdin/actions/runs/47647201960) on an earlier PR head finished with 2 Linux/TUI successes and 8 cancellations; the subsequent zero-job workflow validation [run 47650043301](https://github.com/cdin-editor/cdin/actions/runs/47650043301) is not acceptance evidence | Not passed |
+| Native CI | [PR run 47647201953](https://github.com/cdin-editor/cdin/actions/runs/47647201953): 3 jobs succeeded; remaining 8 were still queued at last retrieval | Not passed |
+| SDL3 SDK | [PR run 47647201940](https://github.com/cdin-editor/cdin/actions/runs/47647201940): 3 target jobs succeeded; both macOS jobs were still queued; aggregate check skipped as designed | Not passed |
+| Warm/offline, no-Go/no-Git, WSL | Tracked in [CDIN #158](https://github.com/cdin-editor/cdin/issues/158) | Open |
+| Installable immutable Beta publisher | [Pipeline PR #43](https://github.com/m-mdy-m/pipeline/pull/43) implements the reusable verifier/publisher; CDIN [#161](https://github.com/cdin-editor/cdin/issues/161) adds `.github/workflows/publish-beta.yml` pinned to Pipeline commit `0a7ecbbb77421e541cf3820f6384c407c792f997` | Implemented in open PRs; Pipeline PR #43 exact-head Repository CI (30 jobs: 29 success, 1 skipped), reusable workflow dry-run and GitHub Release dry-run are green; merge remains required |
+
+The zero-job workflow-validation defect was fixed by removing case-colliding lowercase aliases for the Offline proxy variables. The current Beta candidate also routes Windows matrix steps through the MSYS2 UCRT64 shell, while the initial version-selection step uses Bash before MSYS2 setup; Unix targets use Bash. Shell selection is expressed through the job-level `defaults.run` and each target's `matrix.shell`. The workflow's path filter now includes its own contract test. The Product Acceptance matrix still must be rerun and pass on one exact current PR head; the earlier 2/10 partial result and zero-job workflow-validation run do not qualify. Release candidates are validated on the PR to `main`; the full immutable Beta artifacts are built after merge by a manual `workflow_dispatch` on the exact accepted `main` SHA. The PR run is pre-merge only; final publishable artifacts must be created by a post-merge manual Product Acceptance run on the same `main` SHA with `product_version=0.3.0-beta.1`.
+
+CDIN Beta publication remains blocked until:
+- all ten Product Acceptance jobs pass on one exact PR head, including the second complete Offline `make install`;
+- Native CI and all five SDL3 SDK checks pass on the same head;
+- the extracted executable reports `cdin 0.3.0-beta.1` and `--check` succeeds outside the source checkout;
+- warm/no-Go/no-Git/WSL and clean-machine prerequisites are documented and verified;
+- Pipeline [PR #43](https://github.com/m-mdy-m/pipeline/pull/43) provides the reusable immutable artifact verifier/publisher; CDIN's `.github/workflows/publish-beta.yml` caller pins it to commit `0a7ecbbb77421e541cf3820f6384c407c792f997`. The reusable workflow validates checksums, archive contents, Registry Manifest, exact source run/attempt/SHA, and refuses tag/asset replacement. Do not use the caller until Pipeline PR #43 is merged and the post-merge manual `workflow_dispatch` on `main` has passed all ten jobs.
+
+Do not create the `v0.3.0-beta.1` tag or Release from a source ZIP, partial matrix or queued run. Stable remains separately NO-GO under CDIN #111.
 
 ## Merged artifact-first consumer
 
-CDIN PR [#149](https://github.com/cdin-editor/cdin/pull/149) merged to `main` at `62efb87caeeba4da09c2e821107915b78909c505`. The current Product Definitions use Registry 1.0.1, the CDIN-owned static digest-pinned Catalog, Kernel 1.2.3/logger 0.1.0, Runtime 1.0.0, Backend 1.2.2, Frontend Core/TUI/GUI-SDL 1.2.2 and GUI-only SDL3 SDK 3.4.16.
+CDIN PR [#149](https://github.com/cdin-editor/cdin/pull/149) merged to `main` at `62efb87caeeba4da09c2e821107915b78909c505`. Current `main` still consumes Runtime 1.0.0. Runtime [v1.1.0](https://github.com/cdin-editor/runtime/releases/tag/v1.1.0) is now published on exact tag commit `d000ede41f67af0d4cd01863ed84c3b467a2144e`; CDIN issue [#157](https://github.com/cdin-editor/cdin/issues/157) tracks the candidate branch that updates the static Catalog to the canonical `runtime-1.1.0.json` metadata asset (SHA-256 `6ea662b5986f8d05969e9b95bb1b285f7f60b1f5a6ccffd8c2677652df71d5b9`) and refreshes the pinned Catalog digest in `deps.lock`. That PR still requires exact-head CI and Product Acceptance.
 
 The CDIN Catalog contains six immutable `entries` and is pinned by `tooling.cdin_catalog` in `deps.lock`. It intentionally does not copy Registry's bundle Catalog and does not use dynamic `release_sources` discovery. Normal `make install` acquires the Registry executable and component/SDK artifacts by immutable public Release URLs and exact digests; it does not clone component source repositories or build component sources. TUI does not acquire SDL3.
 
@@ -24,6 +50,7 @@ The successful Product Acceptance matrix is clean installed-product evidence for
 
 - CDIN #124 — SDL3 SDK 3.4.16 publication, pinning and installed GUI-SDL consumption: **closed**.
 - Runtime #16 — Runtime 1.0.0 module archive consumption in CDIN: **closed**.
+- Runtime #31 — public owner-thread `view.split` implementation and immutable Runtime v1.1.0 publication: **closed**. The downstream product resize test remains CDIN #118.
 - Backend #35 — Backend 1.2.2 canonical metadata/artifact consumption: **closed**.
 - Frontend #40 — Frontend Core/TUI/GUI-SDL 1.2.2 publication and consumer composition: **closed**.
 - CDIN PRs #150, #151 and #152 — Dependabot updates: **merged**.
@@ -32,9 +59,9 @@ The successful Product Acceptance matrix is clean installed-product evidence for
 ### Open implementation / release gates
 
 - **CDIN #111:** parent product gate remains open. The artifact-first dependency stack and live IME/negative PaneTree integration are merged and verified; remaining product gaps include supported interactive TUI/GUI-SDL behavior, GUI text shaping/font fallback/grapheme/BiDi (including Persian and Arabic), positive real-split resize, lifecycle/recovery, extension/process recovery, performance/soak, security, upgrade/rollback/uninstall and product distribution.
-- **CDIN #118:** PR [#153](https://github.com/cdin-editor/cdin/pull/153) merged at `4ec52be9826e027effec02ab974037677625a749`; exact CI [47617454200](https://github.com/cdin-editor/cdin/actions/runs/47617454200) passed **11/11**, including Sanitizer and all Linux/macOS/Windows × TUI/GUI-SDL jobs. It covers basic ephemeral preedit, cancel, UTF-8 commit once, duplicate Backend rejection, stale splitter revision, unknown split and Observer denial. It does **not** yet cover the full IME lifecycle: captured selection/focus validation, Escape/focus loss, view/document switch, stale document version, Driver revocation and detach/reconnect/shutdown still require live product tests. PaneTree still lacks successful Driver resize of a real split and atomic result/layout/`ui.flush`; Runtime PR #34/#36 are merged, but immutable Runtime v1.1.0 is not yet published or pinned in CDIN.
-- **Runtime #31:** the public split-creation API is merged in Runtime PR #34. Runtime PR #36 has also merged the v1.1.0 changelog preparation; its Runtime CI and source/module package dry-run passed. The immutable Runtime `v1.1.0` tag/Release has not yet been published or consumed by CDIN. Until then CDIN still uses Runtime 1.0.0 and cannot prove a successful resize of a real split through the new public path.
-- **CDIN #121:** Registry 1.0.1 executable/Catalog bootstrap is merged and consumed. PR [#155](https://github.com/cdin-editor/cdin/pull/155) fixes offline propagation into Registry prepare/replay and adds full second-install cache-only acceptance; its exact-head CI and product matrix are pending. Full no-Go/no-Git and WSL-specific evidence also remains.
+- **CDIN #118:** PR [#153](https://github.com/cdin-editor/cdin/pull/153) merged at `4ec52be9826e027effec02ab974037677625a749`; exact CI [47617454200](https://github.com/cdin-editor/cdin/actions/runs/47617454200) passed **11/11**, including Sanitizer and all Linux/macOS/Windows × TUI/GUI-SDL jobs. It covers basic ephemeral preedit, cancel, UTF-8 commit once, duplicate Backend rejection, stale splitter revision, unknown split and Observer denial. Runtime v1.1.0 now publishes the public `view.split` command, but CDIN main still pins Runtime 1.0.0; Issue [#157](https://github.com/cdin-editor/cdin/issues/157) tracks the exact immutable Catalog/Manifest pin candidate. After that pin is merged, CDIN must prove positive Driver resize of a real split and atomic result/layout/`ui.flush`, in addition to Observer denial and stale-revision rejection. Full IME lifecycle coverage remains incomplete: captured selection/focus validation, Escape/focus loss, view/document switch, stale document version, Driver revocation and detach/reconnect/shutdown still require live product tests.
+- **Runtime #31:** closed after public split creation was released in immutable Runtime v1.1.0. Its downstream positive-resize proof remains tracked in CDIN #118.
+- **CDIN #121:** Registry 1.0.1 executable/Catalog bootstrap is merged and consumed. PR [#155](https://github.com/cdin-editor/cdin/pull/155) is merged and its PR-head CI passed 11/11. Its post-merge Product Acceptance run [47631046945](https://github.com/cdin-editor/cdin/actions/runs/47631046945) completed as failure with zero jobs created; therefore the warm/offline jobs did not execute on main and are NOT VERIFIED. Full no-Go/no-Git and WSL-specific evidence also remains.
 - **CDIN #122:** artifact-first install and Manifest replay pass the clean 10-way installed-product matrix. PR [#155](https://github.com/cdin-editor/cdin/pull/155) now adds a complete warm-cache/offline second `make install` across the full target/profile matrix; do not mark this gate complete until its exact-head 10 jobs pass.
 - **Registry #71:** stable Registry v1.0.1 is published, but Registry's independent CLI contract, schema/conformance, transactional workspace/cancellation, cache concurrency/GC/offline, Manifest verification/replay and documentation acceptance remain open.
 - **Runtime #32/#33:** VEX/modal keymap design and format-on-save extension lifecycle remain unimplemented design/feature work.
@@ -54,7 +81,7 @@ The ownership split remains:
 
 ## Stable release decision
 
-**NO-GO for CDIN 1.0.0 Stable.** The PR #153 matrix is green and merged, but the positive Driver resize path still needs immutable Runtime v1.1.0 publication/consumption. The complete warm/offline acceptance is running under PR #155. Do not publish CDIN Stable until #111, #118, #121, #122, Registry #71 and Frontend #15 have their required evidence.
+**NO-GO for CDIN 1.0.0 Stable.** Runtime v1.1.0 is published and a Catalog/lock update is under implementation in CDIN issue #157; it has not yet been consumed by main or passed exact-head Product Acceptance. The warm/offline acceptance in PR #155 did not execute post-merge (run #47631046945 created zero jobs). Do not publish CDIN Stable until #111, #118, #121, #122, Registry #71 and Frontend #15 have their required evidence. The installable Beta candidate is tracked separately in CDIN issue [#156](https://github.com/cdin-editor/cdin/issues/156).
 
 ---
 
