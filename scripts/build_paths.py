@@ -22,7 +22,7 @@ def work_root(repository_root: Path = ROOT) -> Path:
     """
     raw = os.environ.get("CDIN_WORK_ROOT", "").strip()
     if not raw:
-        return ROOT
+        return repository_root.resolve()
 
     candidate = Path(raw).expanduser()
     if not candidate.is_absolute():
