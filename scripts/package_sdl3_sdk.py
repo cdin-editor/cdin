@@ -366,8 +366,8 @@ def build_archive(prefix: Path, output: Path) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output-dir", type=Path, default=dist_root())
-    parser.add_argument("--work-dir", type=Path, default=deps_root() / "sdl3-sdk-build")
+    parser.add_argument("--output-dir", type=Path, default=dist_root(ROOT))
+    parser.add_argument("--work-dir", type=Path, default=deps_root(ROOT) / "sdl3-sdk-build")
     args = parser.parse_args()
 
     os_name, arch = target_identity()
