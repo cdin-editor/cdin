@@ -1702,7 +1702,9 @@ static void cdin_tui_trace_console_state(
         (unsigned long)crt_error_mode,
         (int)pending_ok, (unsigned long)pending);
 }
- 
+#endif
+
+#ifdef _WIN32
 static const char *cdin_tui_backend_log_tag(const char *message)
 {
     if (message == NULL) return "empty";
@@ -1721,6 +1723,7 @@ static const char *cdin_tui_backend_log_tag(const char *message)
     if (strstr(message, "instance started") != NULL) return "backend-started";
     return "other";
 }
+#endif
 
 /* Backend logs pass through this callback during startup. Compare the console
  * input mode on both sides of the actual application logger callback so a
@@ -2864,10 +2867,14 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
     config.enable_lua = 1;
     config.enable_headless_protocol = 1;
     config.log_output = CDIN_BACKEND_LOG_OUTPUT_CALLBACK;
+#ifdef _WIN32
     /* TRACE is temporary in this smoke diagnostic: capture each Backend
      * startup boundary without forwarding the extra records to the INFO-only
      * user-facing logger. */
     config.log_level = CDIN_BACKEND_LOG_TRACE;
+#else
+    config.log_level = CDIN_BACKEND_LOG_INFO;
+#endif
     config.log_callback = cdin_tui_backend_log_sink;
     config.log_context = &context;
     config.wakeup_callback = cdin_tui_backend_wakeup;
