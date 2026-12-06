@@ -23,6 +23,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      product_version:
+        description: "Optional full product SemVer to embed in installed distributions (for example 0.3.0-beta.1)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -86,9 +92,13 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
 
-      - name: Select product version for release candidate
+      - name: Select full product SemVer
+        env:
+          REQUESTED_PRODUCT_VERSION: ${{ inputs.product_version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/heads/release/* || "${GITHUB_HEAD_REF:-}" == release/* ]]; then
+          if [[ -n "${REQUESTED_PRODUCT_VERSION:-}" ]]; then
+            echo "CDIN_PRODUCT_VERSION=${REQUESTED_PRODUCT_VERSION#v}" >> "$GITHUB_ENV"
+          elif [[ "$GITHUB_REF" == refs/heads/release/* || "${GITHUB_HEAD_REF:-}" == release/* ]]; then
             echo "CDIN_PRODUCT_VERSION=0.3.0-beta.1" >> "$GITHUB_ENV"
           fi
 
