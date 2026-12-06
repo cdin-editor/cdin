@@ -192,16 +192,11 @@ class InstalledDistributionTests(unittest.TestCase):
     def test_beta_product_version_is_embedded_in_archive_and_manifest(self) -> None:
         if os.name == "nt":
             self.skipTest("the fixture executable is not a Windows PE binary")
+        script = self.executable.read_text(encoding="utf-8")
         self.executable.write_text(
-            "#!/bin/sh\\n"
-            "case \\"$1\\" in\\n"
-            "  --version) echo 'cdin 0.3.0-beta.1'; exit 0 ;;\\n"
-            "  --check) app_root=$(CDPATH= cd -- \\"$(dirname \\"$0\\")/..\\" && pwd); test -d \\"$app_root/share/cdin/lua\\"; exit $? ;;\\n"
-            "  *) exit 2 ;;\\n"
-            "esac\\n",
+            script.replace("cdin 0.3.0", "cdin 0.3.0-beta.1"),
             encoding="utf-8",
         )
-        self.executable.chmod(0o755)
         with patch.dict(os.environ, {"CDIN_PRODUCT_VERSION": "v0.3.0-beta.1"}):
             result = self.package(run_smoke=True)
         archive = Path(result["archive"])
