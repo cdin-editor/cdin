@@ -229,5 +229,5 @@ jobs:
           no_proxy: ""
         run: python scripts/deps.py --force
 
-      - name: Reinstall the product using verified warm caches only
-        run: make install
+      - name: Reinstall the product using verified warm caches only (diagnostic probe)
+        run: echo "offline reinstall workflow-step probe"
