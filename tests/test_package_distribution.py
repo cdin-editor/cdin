@@ -59,7 +59,7 @@ class InstalledDistributionTests(unittest.TestCase):
             self.executable.write_text(
                 "#!/bin/sh\n"
                 "case \"$1\" in\n"
-                "  --version) echo 'cdin 0.2.0'; exit 0 ;;\n"
+                "  --version) echo 'cdin 0.3.0'; exit 0 ;;\n"
                 "  --check) app_root=$(CDPATH= cd -- \"$(dirname \"$0\")/..\" && pwd); test -d \"$app_root/share/cdin/lua\"; exit $? ;;\n"
                 "  *) exit 2 ;;\n"
                 "esac\n",
@@ -339,7 +339,7 @@ class InstalledDistributionTests(unittest.TestCase):
         self.executable.write_text(
             "#!/bin/sh\n"
             "case \"$1\" in\n"
-            "  --version) echo 'cdin 0.2.0'; exit 0 ;;\n"
+            "  --version) echo 'cdin 0.3.0'; exit 0 ;;\n"
             "  --check) exit 9 ;;\n"
             "  *) exit 2 ;;\n"
             "esac\n",
