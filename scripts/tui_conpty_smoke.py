@@ -25,6 +25,8 @@ INSTALL_BIN = ROOT / ".deps" / "install" / "bin"
 SCRATCH_RE = re.compile(rb"cdin-untitled-([0-9]{1,10})-([0-9]{1,10})-([0-9]{1,10})\.cdin")
 PAYLOAD = b"WIN_CONPTY_EDIT_8427"
 BURST_COUNT = 4
+CTRL_S = bytes((0x13,))
+CTRL_Q = bytes((0x11,))
 LIVE_PLUGIN_SOURCE = """\
 local logger
 return {
@@ -498,10 +500,15 @@ def run_editor(executable: Path, runtime_root: Path, working: Path) -> None:
         # Keep the save and quit controls in separate ConPTY input writes.
         # The file check proves Ctrl+S was processed before Ctrl+Q is sent,
         # rather than treating a fast control-byte burst as one opaque action.
-        session.write(b"\\x13")  # Ctrl+S.
+        print(
+            f"CDIN_CONPTY_CONTROL_DIAGNOSTIC ctrl_s={CTRL_S.hex()} ctrl_q={CTRL_Q.hex()} "
+            f"script={Path(__file__).resolve()}",
+            flush=True,
+        )
+        session.write(CTRL_S)  # Ctrl+S.
         wait_for_file_bytes(scratch_candidate, expected_payload, 8.0)
 
-        session.write(b"\\x11")  # Ctrl+Q.
+        session.write(CTRL_Q)  # Ctrl+Q.
         try:
             code = session.wait_exit(12.0)
         except TimeoutError as error:
