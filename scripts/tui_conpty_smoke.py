@@ -13,6 +13,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -371,13 +372,37 @@ class PseudoConsole:
             raise win_error("GetExitCodeProcess")
         return int(code.value)
 
+    def _drain_until_console_closed(self, stop: threading.Event) -> None:
+        """Keep the ConPTY output pipe flowing while ClosePseudoConsole runs."""
+        while not stop.is_set():
+            self.drain()
+            stop.wait(0.005)
+        self.drain()
+
     def close_console(self) -> None:
-        """Close an exited ConPTY and collect bytes flushed during teardown."""
-        if self.hpc:
-            kernel32.ClosePseudoConsole(self.hpc)
-            self.hpc = wintypes.HANDLE()
-        # ClosePseudoConsole can flush the final screen-buffer updates into the
-        # host output pipe. Drain after closing it, while output_read is alive.
+        """Close ConPTY while collecting its final output frame without deadlock."""
+        if not self.hpc:
+            self.drain()
+            return
+
+        pseudoconsole = self.hpc
+        stop = threading.Event()
+        reader = threading.Thread(
+            target=self._drain_until_console_closed,
+            args=(stop,),
+            name="cdin-conpty-output-drain",
+            daemon=True,
+        )
+        # Older Windows versions can wait for output-pipe progress inside
+        # ClosePseudoConsole. Drain concurrently, then collect any last bytes
+        # after the close call returns while output_read is still open.
+        reader.start()
+        self.hpc = wintypes.HANDLE()
+        try:
+            kernel32.ClosePseudoConsole(pseudoconsole)
+        finally:
+            stop.set()
+            reader.join()
         self.drain()
 
     def wait_exit(self, timeout: float) -> int:
