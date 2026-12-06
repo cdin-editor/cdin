@@ -2106,6 +2106,15 @@ static int cdin_tui_dispatch_input(cdin_tui_context *context,
 {
     cdin_frontend_protocol_status status;
     if (context == NULL || event == NULL) return -1;
+#ifdef _WIN32
+    if (event->kind == CDIN_FRONTEND_INPUT_KEY &&
+        (event->modifiers & CDIN_FRONTEND_MOD_CTRL) != 0u &&
+        (strcmp(event->key, "s") == 0 || strcmp(event->key, "q") == 0)) {
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY control key decoded: key=%s modifiers=0x%08lx",
+            event->key, (unsigned long)event->modifiers);
+    }
+#endif
     if (event->kind == CDIN_FRONTEND_INPUT_KEY &&
         (event->modifiers & CDIN_FRONTEND_MOD_CTRL) != 0u &&
         (strcmp(event->key, "c") == 0 || strcmp(event->key, "q") == 0)) {
@@ -2113,6 +2122,15 @@ static int cdin_tui_dispatch_input(cdin_tui_context *context,
         return 0;
     }
     status = cdin_frontend_tui_send_input(&context->session, event);
+#ifdef _WIN32
+    if (event->kind == CDIN_FRONTEND_INPUT_KEY &&
+        (event->modifiers & CDIN_FRONTEND_MOD_CTRL) != 0u &&
+        strcmp(event->key, "s") == 0) {
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY Ctrl+S Protocol send result: %s",
+            cdin_frontend_protocol_status_name(status));
+    }
+#endif
     if (status != CDIN_FRONTEND_PROTOCOL_OK) {
         MMLLOG_ERROR(context->log->logger, "TUI input forwarding failed: %s",
                      cdin_frontend_protocol_status_name(status));
@@ -2150,6 +2168,52 @@ static int cdin_tui_parse_pending(cdin_tui_context *context, size_t budget,
     *out_processed = processed;
     return 0;
 }
+
+#ifdef _WIN32
+static void cdin_tui_log_control_input(
+    cdin_tui_context *context, const uint8_t *bytes, size_t length)
+{
+    size_t index = 0u;
+    if (context == NULL || (bytes == NULL && length != 0u)) return;
+    while (index < length) {
+        size_t end;
+        size_t cursor;
+        char encoded[128];
+        size_t used = 0u;
+        if (bytes[index] == 0x1bu) {
+            end = index + 1u;
+            if (end < length && (bytes[end] == '[' || bytes[end] == 'O')) {
+                end++;
+                while (end < length && end - index <= 32u &&
+                       !(bytes[end] >= 0x40u && bytes[end] <= 0x7eu)) {
+                    end++;
+                }
+                if (end < length && end - index <= 32u) end++;
+            } else if (end < length) {
+                end++;
+            }
+        } else if (bytes[index] < 0x20u || bytes[index] == 0x7fu) {
+            end = index + 1u;
+        } else {
+            index++;
+            continue;
+        }
+
+        for (cursor = index; cursor < end && used + 4u < sizeof(encoded); cursor++) {
+            int written = snprintf(encoded + used, sizeof(encoded) - used,
+                                   "%s%02x", used == 0u ? "" : " ",
+                                   (unsigned int)bytes[cursor]);
+            if (written < 0 || (size_t)written >= sizeof(encoded) - used) break;
+            used += (size_t)written;
+        }
+        encoded[used] = '\0';
+        MMLLOG_INFO(context->log->logger,
+                    "ConPTY input control sequence bytes=%s",
+                    encoded[0] != '\0' ? encoded : "(truncated)");
+        index = end > index ? end : index + 1u;
+    }
+}
+#endif
 
 static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
     void *opaque, size_t max_items, size_t *out_processed)
@@ -2214,6 +2278,9 @@ static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
 #endif
         return CDIN_FRONTEND_TUI_IO_FAILURE;
     }
+#ifdef _WIN32
+    cdin_tui_log_control_input(context, bytes, (size_t)amount);
+#endif
     if (cdin_frontend_input_parser_feed(&context->parser, bytes, (size_t)amount) ==
         CDIN_FRONTEND_INPUT_PARSER_LIMIT_EXCEEDED) {
         cdin_frontend_input_parser_init(&context->parser);
