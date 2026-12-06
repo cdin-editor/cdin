@@ -36,8 +36,8 @@ class ProductVersionTests(unittest.TestCase):
         )
         self.assertIsNotNone(SEMVER.fullmatch(version))
 
-    def test_malformed_identifiers_are_rejected(self) -> None:
-        for version in ("0.3.0-beta..1", "0.3.0+", "0.3.0-beta.01"):
+    def test_empty_semver_identifiers_are_rejected(self) -> None:
+        for version in ("0.3.0-beta..1", "0.3.0+", "0.3.0+build..7"):
             with self.subTest(version=version):
                 with patch.dict(os.environ, {"CDIN_PRODUCT_VERSION": version}):
                     with self.assertRaises(ValueError):
@@ -45,6 +45,17 @@ class ProductVersionTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     product_version_cmake_option({"CDIN_PRODUCT_VERSION": version})
                 self.assertIsNone(SEMVER.fullmatch(version))
+
+    def test_numeric_prerelease_identifiers_with_leading_zero_are_rejected(self) -> None:
+        version = "0.3.0-beta.01"
+        with patch.dict(os.environ, {"CDIN_PRODUCT_VERSION": version}):
+            with self.assertRaisesRegex(ValueError, "leading zero"):
+                product_version_from_environment()
+        with self.assertRaisesRegex(RuntimeError, "leading zero"):
+            product_version_cmake_option({"CDIN_PRODUCT_VERSION": version})
+        # The regex recognises the shape; the semantic rule is enforced by
+        # the configure/build/package validation layer.
+        self.assertIsNotNone(SEMVER.fullmatch(version))
 
 
 if __name__ == "__main__":
