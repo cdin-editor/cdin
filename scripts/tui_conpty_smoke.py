@@ -371,6 +371,15 @@ class PseudoConsole:
             raise win_error("GetExitCodeProcess")
         return int(code.value)
 
+    def close_console(self) -> None:
+        """Close an exited ConPTY and collect bytes flushed during teardown."""
+        if self.hpc:
+            kernel32.ClosePseudoConsole(self.hpc)
+            self.hpc = wintypes.HANDLE()
+        # ClosePseudoConsole can flush the final screen-buffer updates into the
+        # host output pipe. Drain after closing it, while output_read is alive.
+        self.drain()
+
     def wait_exit(self, timeout: float) -> int:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -380,22 +389,20 @@ class PseudoConsole:
                 for _ in range(5):
                     time.sleep(0.02)
                     self.drain()
+                self.close_console()
                 return code
             time.sleep(0.01)
         if self.process:
             kernel32.TerminateProcess(self.process, 124)
             kernel32.WaitForSingleObject(self.process, 5000)
+        self.close_console()
         raise TimeoutError("CDIN TUI did not exit before timeout")
 
     def close(self) -> None:
-        if self.process:
-            if self.poll_exit() is None:
-                kernel32.TerminateProcess(self.process, 125)
-                kernel32.WaitForSingleObject(self.process, 5000)
-            self.drain()
-        if self.hpc:
-            kernel32.ClosePseudoConsole(self.hpc)
-            self.hpc = wintypes.HANDLE()
+        if self.process and self.poll_exit() is None:
+            kernel32.TerminateProcess(self.process, 125)
+            kernel32.WaitForSingleObject(self.process, 5000)
+        self.close_console()
         close_handle(self.input_write)
         close_handle(self.output_read)
         close_handle(self.process)
