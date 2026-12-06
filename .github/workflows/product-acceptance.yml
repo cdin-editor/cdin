@@ -19,7 +19,8 @@ on:
       - "tests/test_registry_bootstrap.py"
       - "tests/test_deps.py"
   push:
-    branches: [main]
+    # Keep release branches eligible for exact-head installed-product acceptance.
+    branches: [main, "release/**"]
   workflow_dispatch:
 
 permissions:
