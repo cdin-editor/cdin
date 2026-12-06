@@ -450,10 +450,16 @@ def registry_prepare_command(
     workspace: Path,
     *,
     cache_dir: Path | None = None,
+    offline: bool = False,
 ) -> list[str]:
-    """Build one cached Registry prepare invocation for a product workspace."""
+    """Build one cached Registry prepare invocation for a product workspace.
+
+    Offline mode is passed to Registry itself, not just the executable
+    bootstrap. This makes its Catalog metadata and artifact fetchers enforce
+    exact-pin cache-only access during a complete consumer installation.
+    """
     cache_root = REGISTRY_METADATA_CACHE if cache_dir is None else cache_dir
-    return [
+    command = [
         str(binary),
         "prepare",
         "--product", str(product),
@@ -463,6 +469,32 @@ def registry_prepare_command(
         "--cache-dir", str(cache_root),
         "--output", str(workspace),
     ]
+    if offline:
+        command.append("--offline")
+    return command
+
+
+def registry_replay_command(
+    binary: Path,
+    manifest: Path,
+    replay: Path,
+    *,
+    cache_dir: Path | None = None,
+    offline: bool = False,
+) -> list[str]:
+    """Build one Manifest replay invocation using the same verified cache."""
+    cache_root = REGISTRY_METADATA_CACHE if cache_dir is None else cache_dir
+    command = [
+        str(binary),
+        "manifest", "replay",
+        "--input", str(manifest),
+        "--output", str(replay),
+        "--allow-host", "github.com",
+        "--cache-dir", str(cache_root),
+    ]
+    if offline:
+        command.append("--offline")
+    return command
 
 
 def prepare(
@@ -470,6 +502,7 @@ def prepare(
     binary: Path,
     *,
     developer_source_components: bool,
+    offline: bool = False,
 ) -> None:
     source_product, workspace, replay = paths(profile)
     catalog = verify_product_catalog()
@@ -496,7 +529,9 @@ def prepare(
         # Registry prepare performs Catalog loading, resolution and workspace
         # preparation in one operation. A separate resolve command repeats the
         # full public GitHub Release scan and doubles API traffic.
-        run(registry_prepare_command(binary, product, catalog, workspace))
+        run(registry_prepare_command(
+            binary, product, catalog, workspace, offline=offline
+        ))
         verify_workspace(
             binary,
             profile,
@@ -505,13 +540,9 @@ def prepare(
         )
 
         manifest_path = workspace / "registry-manifest.json"
-        run([
-            str(binary), "manifest", "replay",
-            "--input", str(manifest_path),
-            "--output", str(replay),
-            "--allow-host", "github.com",
-            "--cache-dir", str(REGISTRY_METADATA_CACHE),
-        ])
+        run(registry_replay_command(
+            binary, manifest_path, replay, offline=offline
+        ))
         replay_manifest = replay / "registry-manifest.json"
         run([str(binary), "manifest", "verify", "--input", str(replay_manifest)])
         original = manifest_path.read_bytes()
@@ -577,13 +608,14 @@ def main() -> int:
         help="developer/CI-only: allow source delivery for Runtime and Frontend when artifacts are not published",
     )
     parser.add_argument("--offline", action="store_true",
-                        help="reuse only a previously verified Registry executable/Catalog cache")
+                        help="require verified caches for the Registry executable, metadata and artifact delivery; no source delivery")
     args = parser.parse_args()
     profile = profile_name(args.profile)
+    offline = args.offline or os.environ.get("CDIN_OFFLINE", "").lower() in {"1", "true", "yes"}
     binary = build_registry(
         run_tests=not args.verify_workspace,
         source_build=args.source_build,
-        offline=args.offline or os.environ.get("CDIN_OFFLINE", "").lower() in {"1", "true", "yes"},
+        offline=offline,
     )
     if args.verify_workspace:
         verify_workspace(
@@ -598,6 +630,7 @@ def main() -> int:
             profile,
             binary,
             developer_source_components=args.developer_source_components,
+            offline=offline,
         )
     return 0
 
