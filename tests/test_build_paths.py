@@ -55,6 +55,38 @@ class BuildPathsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "outside the CDIN source checkout"):
                 work_root()
 
+    def test_clean_rejects_symlinked_generated_parent(self) -> None:
+        from clean import remove
+
+        with tempfile.TemporaryDirectory(prefix="cdin-clean-root-") as temporary:
+            root = Path(temporary).resolve() / "work"
+            root.mkdir()
+            outside = Path(temporary).resolve() / "outside"
+            outside.mkdir()
+            sentinel = outside / "sentinel.txt"
+            sentinel.write_text("keep", encoding="utf-8")
+            (root / ".deps").symlink_to(outside, target_is_directory=True)
+            generated = root / ".deps" / "registry-workspace-tui"
+            with self.assertRaisesRegex(ValueError, "symlinked parent"):
+                remove(generated, root=root)
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+
+    def test_clean_unlinks_leaf_symlink_without_touching_target(self) -> None:
+        from clean import remove
+
+        with tempfile.TemporaryDirectory(prefix="cdin-clean-leaf-") as temporary:
+            root = Path(temporary).resolve() / "work"
+            root.mkdir()
+            outside = Path(temporary).resolve() / "outside"
+            outside.mkdir()
+            sentinel = outside / "sentinel.txt"
+            sentinel.write_text("keep", encoding="utf-8")
+            link = root / "dist"
+            link.symlink_to(outside, target_is_directory=True)
+            remove(link, root=root)
+            self.assertFalse(link.is_symlink())
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+
     def test_checkout_root_itself_is_rejected(self) -> None:
         with patch.dict(os.environ, {"CDIN_WORK_ROOT": str(ROOT)}):
             with self.assertRaisesRegex(ValueError, "outside the CDIN source checkout"):
