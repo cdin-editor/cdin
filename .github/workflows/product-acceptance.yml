@@ -227,6 +227,4 @@ jobs:
           all_proxy: http://127.0.0.1:9
           NO_PROXY: ""
           no_proxy: ""
-        run: |
-          python scripts/deps.py --force
-          echo warm-cache second-pass probe
+        run: python scripts/deps.py --force
