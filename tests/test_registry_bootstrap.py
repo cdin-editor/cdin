@@ -45,6 +45,7 @@ from scripts.registry import (
     detect_target_tuple,
     registry_go_environment,
     registry_prepare_command,
+    registry_replay_command,
     registry_source_build_ldflags,
     verify_backend_artifact,
     verify_product_catalog,
@@ -205,6 +206,38 @@ class RegistryPrepareCommandTests(unittest.TestCase):
         self.assertEqual(cache_dir, REGISTRY_METADATA_CACHE)
         self.assertNotEqual(cache_dir, REGISTRY_CACHE)
         self.assertNotIn("resolve", command)
+        self.assertNotIn("--offline", command)
+
+    def test_offline_prepare_passes_cache_only_mode_to_registry(self) -> None:
+        command = registry_prepare_command(
+            Path("registry"),
+            Path("product.yaml"),
+            Path("catalog-index.json"),
+            Path("workspace"),
+            offline=True,
+        )
+        self.assertEqual(command[-1], "--offline")
+        self.assertEqual(command[:2], ["registry", "prepare"])
+
+    def test_manifest_replay_passes_cache_only_mode_to_registry(self) -> None:
+        command = registry_replay_command(
+            Path("registry"),
+            Path("workspace/registry-manifest.json"),
+            Path("replay"),
+            offline=True,
+        )
+        self.assertEqual(command[:3], ["registry", "manifest", "replay"])
+        self.assertEqual(command[-1], "--offline")
+        cache_dir = Path(command[command.index("--cache-dir") + 1])
+        self.assertEqual(cache_dir, REGISTRY_METADATA_CACHE)
+
+    def test_online_manifest_replay_does_not_claim_offline_acceptance(self) -> None:
+        command = registry_replay_command(
+            Path("registry"),
+            Path("workspace/registry-manifest.json"),
+            Path("replay"),
+        )
+        self.assertNotIn("--offline", command)
 
 
 class RegistryGoEnvironmentTests(unittest.TestCase):
