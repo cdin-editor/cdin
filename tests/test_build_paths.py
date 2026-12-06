@@ -65,7 +65,10 @@ class BuildPathsTests(unittest.TestCase):
             outside.mkdir()
             sentinel = outside / "sentinel.txt"
             sentinel.write_text("keep", encoding="utf-8")
-            (root / ".deps").symlink_to(outside, target_is_directory=True)
+            try:
+                (root / ".deps").symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"directory symlinks are unavailable: {error}")
             generated = root / ".deps" / "registry-workspace-tui"
             with self.assertRaisesRegex(ValueError, "symlinked parent"):
                 remove(generated, root=root)
@@ -82,7 +85,10 @@ class BuildPathsTests(unittest.TestCase):
             sentinel = outside / "sentinel.txt"
             sentinel.write_text("keep", encoding="utf-8")
             link = root / "dist"
-            link.symlink_to(outside, target_is_directory=True)
+            try:
+                link.symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"directory symlinks are unavailable: {error}")
             remove(link, root=root)
             self.assertFalse(link.is_symlink())
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
