@@ -30,6 +30,7 @@ permissions:
   contents: read
 
 concurrency:
+  # Each full product matrix is immutable for its own workflow run.
   group: product-acceptance-${{ github.run_id }}
   cancel-in-progress: false
 
@@ -228,3 +229,88 @@ jobs:
           NO_PROXY: ""
           no_proxy: ""
         run: python scripts/deps.py --force
+
+      - name: Reinstall the product using verified warm caches only
+        env:
+          CDIN_OFFLINE: "1"
+          HTTP_PROXY: http://127.0.0.1:9
+          HTTPS_PROXY: http://127.0.0.1:9
+          ALL_PROXY: http://127.0.0.1:9
+          http_proxy: http://127.0.0.1:9
+          https_proxy: http://127.0.0.1:9
+          all_proxy: http://127.0.0.1:9
+          NO_PROXY: ""
+          no_proxy: ""
+        run: make install
+
+      - name: Reject developer source-build residue
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          root = Path(".").resolve()
+          forbidden = [
+              root / ".deps" / "tools" / "registry",
+              root / ".deps" / "src" / "sdl3",
+          ]
+          present = [str(path.relative_to(root)) for path in forbidden if path.exists()]
+          if present:
+              raise SystemExit("consumer installation created developer source trees: " + ", ".join(present))
+          profile = os.environ["CDIN_FRONTEND_VARIANT"]
+          sdl_sdk = root / ".deps" / "install" / "share" / "cdin" / "sdl3-sdk.json"
+          if profile == "tui" and sdl_sdk.exists():
+              raise SystemExit("TUI unexpectedly acquired the SDL3 SDK")
+          if profile == "gui-sdl" and not sdl_sdk.is_file():
+              raise SystemExit("GUI-SDL did not acquire its pinned prebuilt SDL3 SDK")
+          PY
+
+      - name: Package and verify the extracted installed product
+        run: python scripts/package_distribution.py --profile "${{ matrix.profile }}"
+
+      - name: Validate target/profile archive, manifest and checksum
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          output = Path("dist/distributions")
+          manifests = list(output.glob("*.manifest.json"))
+          archives = [p for p in output.iterdir() if p.suffix in {".zip", ".gz"}]
+          checksums = list(output.glob("*.sha256"))
+          if len(manifests) != 1 or len(archives) != 1 or len(checksums) != 1:
+              raise SystemExit("expected exactly one archive, manifest and checksum")
+          manifest = json.loads(manifests[0].read_text(encoding="utf-8"))
+          expected_target = os.environ["CDIN_EXPECTED_TARGET"]
+          target = manifest.get("target", {})
+          manifest_os = {"darwin": "macos"}.get(target.get("os"), target.get("os"))
+          actual_target = f"{manifest_os}-{target.get('architecture')}"
+          if actual_target != expected_target:
+              raise SystemExit(f"manifest target mismatch: {actual_target} != {expected_target}")
+          if manifest.get("profile") != os.environ["CDIN_FRONTEND_VARIANT"]:
+              raise SystemExit("manifest profile mismatch")
+          archive = archives[0]
+          expected_digest = checksums[0].read_text(encoding="ascii").split()[0]
+          actual_digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          if expected_digest != actual_digest:
+              raise SystemExit("installed product checksum mismatch")
+          if manifest.get("archive", {}).get("sha256") != actual_digest:
+              raise SystemExit("manifest archive digest mismatch")
+          if manifest.get("source_commit") != os.environ["CDIN_SOURCE_REVISION"]:
+              raise SystemExit("manifest source commit mismatch")
+          print(f"Verified {expected_target}/{manifest['profile']} {archive.name} sha256={actual_digest}")
+          PY
+
+      - name: Upload verified installed product
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cdin-installed-product-${{ matrix.target }}-${{ matrix.profile }}
+          path: |
+            dist/distributions/*.tar.gz
+            dist/distributions/*.zip
+            dist/distributions/*.sha256
+            dist/distributions/*.manifest.json
+          if-no-files-found: error
+          retention-days: 30
