@@ -90,7 +90,7 @@ make install
 CDIN_FRONTEND_VARIANT=gui-sdl make install
 ```
 
-This path does not clone component repositories or build component sources. Registry resolves only the published, digest-pinned artifacts; CDIN stages their verified packages and builds the Composition Root. The selected Registry 1.0.1, Runtime 1.0.0 (on current main; PR #156 advances it to 1.1.0), Backend 1.2.2, Frontend 1.2.2 and GUI-only SDL3 SDK 3.4.16 releases are published. PR #156 updates the pinned CDIN Catalog to Runtime 1.1.0; that candidate still requires exact-head Product Acceptance. It still fails closed on any missing or mismatched asset and never silently falls back to source delivery.
+This path does not clone component repositories or build component sources. Registry resolves only the published, digest-pinned artifacts; CDIN stages their verified packages and builds the Composition Root. The selected Registry 1.0.1, Runtime 1.0.0 (on current main; issue #157 tracks the 1.1.0 pin candidate), Backend 1.2.2, Frontend 1.2.2 and GUI-only SDL3 SDK 3.4.16 releases are published. CDIN issue #157 tracks the branch that updates the pinned Catalog to Runtime 1.1.0; that candidate still requires exact-head Product Acceptance. It still fails closed on any missing or mismatched asset and never silently falls back to source delivery.
 
 **Current hybrid developer/CI path:**
 
@@ -101,7 +101,7 @@ make stack-gui-dev
 
 The developer targets build/test the pinned Registry source and explicitly allow source delivery for components whose package Releases are not published yet.
 
-The current main consumer profile reuses Kernel 1.2.3 plus logger C API 0.1.0, Runtime 1.0.0, Backend 1.2.2, Frontend Core/TUI/GUI-SDL 1.2.2, Registry 1.0.1 and (GUI-SDL only) SDL3 SDK 3.4.16. PR #156 advances the Catalog's Runtime metadata pin to immutable v1.1.0. The normal `make install` path resolves and stages those exact artifacts; it builds only the CDIN Composition Root.
+The current main consumer profile reuses Kernel 1.2.3 plus logger C API 0.1.0, Runtime 1.0.0, Backend 1.2.2, Frontend Core/TUI/GUI-SDL 1.2.2, Registry 1.0.1 and (GUI-SDL only) SDL3 SDK 3.4.16. Issue #157 tracks the Catalog's Runtime metadata pin update to immutable v1.1.0. The normal `make install` path resolves and stages those exact artifacts; it builds only the CDIN Composition Root.
 
 The explicit `*-dev` targets remain for contributors and CI that need a Registry source build or deliberate source-delivery overrides. They are separate from normal consumer installation; do not infer missing artifact publication from their continued existence.
 
