@@ -27,7 +27,7 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
         content = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("  push:\n    branches:\n      - main\n      - 'release/**'", content)
         self.assertIn("  workflow_dispatch:", content)
-        self.assertIn('if [[ "$GITHUB_REF" == refs/heads/release/* || "${GITHUB_HEAD_REF:-}" == release/* ]]\', content)
+        self.assertIn("""if [[ "$GITHUB_REF" == refs/heads/release/* || "${GITHUB_HEAD_REF:-}" == release/* ]]""", content)
         self.assertIn("CDIN_PRODUCT_VERSION=0.3.0-beta.1", content)
         self.assertNotIn("http_proxy:", content)
         self.assertNotIn("https_proxy:", content)
