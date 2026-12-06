@@ -25,7 +25,7 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
 
     def test_release_candidate_push_and_beta_version_are_explicit(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("  push:\n    branches:\n      - main\n      - 'release/**'", content)
+        self.assertIn("  push:\n    branches: [main]", content)
         self.assertIn("  workflow_dispatch:", content)
         self.assertIn("""if [[ "$GITHUB_REF" == refs/heads/release/* || "${GITHUB_HEAD_REF:-}" == release/* ]]""", content)
         self.assertIn("CDIN_PRODUCT_VERSION=0.3.0-beta.1", content)
@@ -36,8 +36,8 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
 
     def test_every_product_matrix_run_has_an_immutable_concurrency_group(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("group: product-acceptance-${{ github.run_id }}", content)
-        self.assertIn("cancel-in-progress: false", content)
+        self.assertIn("group: product-acceptance-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}", content)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", content)
 
     def test_product_matrix_uses_static_bash_for_every_target(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
