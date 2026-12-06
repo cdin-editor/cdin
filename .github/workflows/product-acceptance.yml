@@ -111,7 +111,6 @@ jobs:
         shell: bash
         env:
           REQUESTED_PRODUCT_VERSION: ${{ inputs.product_version }}
-        shell: ${{ matrix.shell }}
         run: |
           if [[ -n "${REQUESTED_PRODUCT_VERSION:-}" ]]; then
             echo "CDIN_PRODUCT_VERSION=${REQUESTED_PRODUCT_VERSION#v}" >> "$GITHUB_ENV"
@@ -138,7 +137,7 @@ jobs:
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
@@ -147,7 +146,7 @@ jobs:
 
       - name: Install macOS build dependencies
         if: runner.os == 'macOS'
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: |
           brew install cmake make pkg-config lua@5.4
           echo "$(brew --prefix lua@5.4)/bin" >> "$GITHUB_PATH"
@@ -160,7 +159,7 @@ jobs:
           python-version: "3.12"
 
       - name: Verify native runner and Windows ABI
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: |
           python - <<'PY'
           import os
@@ -187,7 +186,7 @@ jobs:
           PY
 
       - name: Verify artifact-first bootstrap contracts
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: |
           python -m unittest discover -s tests -p test_ci_matrix.py
           python -m unittest discover -s tests -p test_deps.py
@@ -198,19 +197,19 @@ jobs:
           python -m unittest discover -s tests -p test_immutable_product_release_workflow.py
 
       - name: Install the pinned Kernel/logger SDK through the consumer bootstrap
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: python scripts/deps.py
 
       - name: Verify the installed SDK against the immutable lock
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: python scripts/deps.py --verify
 
       - name: Install the product using consumer defaults only
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: make install
 
       - name: Remove only the previous Registry workspace outputs
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: |
           python - <<'PY'
           import os
@@ -259,7 +258,7 @@ jobs:
           HTTPS_PROXY: http://127.0.0.1:9
           ALL_PROXY: http://127.0.0.1:9
           NO_PROXY: ""
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: python scripts/deps.py --force
 
       - name: Reinstall the product using verified warm caches only
@@ -269,11 +268,11 @@ jobs:
           HTTPS_PROXY: http://127.0.0.1:9
           ALL_PROXY: http://127.0.0.1:9
           NO_PROXY: ""
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: make install
 
       - name: Reject developer source-build residue
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: |
           python - <<'PY'
           import os
@@ -296,11 +295,11 @@ jobs:
           PY
 
       - name: Package and verify the extracted installed product
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: python scripts/package_distribution.py --profile "${{ matrix.profile }}"
 
       - name: Validate target/profile archive, manifest and checksum
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: |
           python - <<'PY'
           import hashlib
