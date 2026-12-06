@@ -214,7 +214,7 @@ def run_check(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    default_executable = deps_root() / "install" / "bin" / (
+    default_executable = deps_root(ROOT) / "install" / "bin" / (
         "cdin.exe" if os.name == "nt" else "cdin"
     )
     parser.add_argument("--executable", type=Path, default=default_executable)
@@ -224,7 +224,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--sample-interval-ms", type=float, default=10.0)
     parser.add_argument("--timeout-seconds", type=float, default=60.0)
     parser.add_argument(
-        "--output", type=Path, default=dist_root() / "cdin-headless-benchmark.json"
+        "--output", type=Path, default=dist_root(ROOT) / "cdin-headless-benchmark.json"
     )
     return parser
 
