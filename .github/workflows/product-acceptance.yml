@@ -22,7 +22,9 @@ on:
       - "tests/test_registry_bootstrap.py"
       - "tests/test_deps.py"
   push:
-    branches: [main]
+    branches:
+      - main
+      - 'release/**'
   workflow_dispatch:
     inputs:
       product_version:
@@ -174,6 +176,7 @@ jobs:
           python -m unittest discover -s tests -p test_registry_artifact.py
           python -m unittest discover -s tests -p "test_*sdl3*.py"
           python -m unittest discover -s tests -p test_package_distribution.py
+          python -m unittest discover -s tests -p test_product_version.py
 
       - name: Install the pinned Kernel/logger SDK through the consumer bootstrap
         run: python scripts/deps.py
