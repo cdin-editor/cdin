@@ -1,4 +1,4 @@
-"""Protect the clean product acceptance workflow and its PR concurrency behavior."""
+"""Protect the clean product acceptance workflow and its concurrency contract."""
 from pathlib import Path
 import unittest
 
@@ -10,7 +10,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "product-acceptance.yml"
 class ProductAcceptanceWorkflowTests(unittest.TestCase):
     def test_artifact_first_changes_run_acceptance_on_pull_requests(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("  pull_request:\n", content)
+        self.assertIn("  pull_request:\\n", content)
         for path in (
             '"CMakeLists.txt"',
             '"src/main.c"',
@@ -23,19 +23,31 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(path, content)
 
-    def test_release_branch_and_beta_candidate_triggers_are_explicit(self) -> None:
+    def test_release_candidate_push_and_beta_version_are_explicit(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("  push:\\n    branches:\\n      - main\\n      - 'release/**'", content)
         self.assertIn("  workflow_dispatch:", content)
         self.assertIn('if [[ "$GITHUB_REF" == refs/heads/release/* ]]', content)
         self.assertIn("CDIN_PRODUCT_VERSION=0.3.0-beta.1", content)
 
+    def test_pull_request_runs_cancel_stale_revisions_not_push_runs(self) -> None:
+        content = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn(
+            "group: product-acceptance-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}",
+            content,
+        )
+        self.assertIn(
+            "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+            content,
+        )
+
     def test_product_matrix_uses_static_bash_for_every_target(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("    defaults:\\n      run:\\n        shell: bash", content)
         self.assertNotIn("matrix.shell", content)
         self.assertEqual(content.count("shell: bash"), 1)
-
+        self.assertEqual(content.count("profile: tui"), 5)
+        self.assertEqual(content.count("profile: gui-sdl"), 5)
 
 
 if __name__ == "__main__":
