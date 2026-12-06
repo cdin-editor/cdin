@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/product-acceptance.yml"
+      - "CMakeLists.txt"
+      - "src/main.c"
       - "deps.lock"
       - "registry/**"
       - "scripts/build_stack.py"
@@ -21,6 +23,7 @@ on:
   push:
     # Keep release branches eligible for exact-head installed-product acceptance.
     branches: [main, "release/*"]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -84,6 +87,7 @@ jobs:
       CDIN_FRONTEND_VARIANT: ${{ matrix.profile }}
       CDIN_EXPECTED_TARGET: ${{ matrix.target }}
       CDIN_SOURCE_REVISION: ${{ github.sha }}
+      CDIN_PRODUCT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
