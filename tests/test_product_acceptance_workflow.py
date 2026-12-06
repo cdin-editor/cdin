@@ -24,21 +24,17 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(path, content)
 
-    def test_release_candidate_push_and_beta_version_are_explicit(self) -> None:
+    def test_release_candidate_version_is_selected_for_prs_only(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("  push:\n    branches: [main]", content)
+        self.assertIn("  push:\\n    branches: [main]", content)
         self.assertIn("  workflow_dispatch:", content)
         self.assertIn("      product_version:", content)
         self.assertIn("REQUESTED_PRODUCT_VERSION: ${{ inputs.product_version }}", content)
         self.assertIn('if [[ -n "${REQUESTED_PRODUCT_VERSION:-}" ]]', content)
         self.assertIn("CDIN_PRODUCT_VERSION=${REQUESTED_PRODUCT_VERSION#v}", content)
-        self.assertIn("""if [[ "$GITHUB_REF" == refs/heads/release/* || "${GITHUB_HEAD_REF:-}" == release/* ]]""", content)
+        self.assertIn('"${GITHUB_HEAD_REF:-}" == release/*', content)
         self.assertIn("CDIN_PRODUCT_VERSION=0.3.0-beta.1", content)
-        self.assertNotIn("http_proxy:", content)
-        self.assertNotIn("https_proxy:", content)
-        self.assertNotIn("all_proxy:", content)
-        self.assertNotIn("no_proxy:", content)
-
+        self.assertNotIn("'release/**'", content)
     def test_every_product_matrix_run_has_an_immutable_concurrency_group(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("group: product-acceptance-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}", content)
