@@ -90,7 +90,7 @@ make install
 CDIN_FRONTEND_VARIANT=gui-sdl make install
 ```
 
-This path does not clone component repositories or build component sources. Registry resolves only published artifacts; CDIN stages their verified packages and builds the Composition Root. It fails closed while any required immutable Registry/component/SDK Release is missing. It must never silently fall back to source delivery.
+This path does not clone component repositories or build component sources. Registry resolves only the published, digest-pinned artifacts; CDIN stages their verified packages and builds the Composition Root. The selected Registry 1.0.1, Runtime 1.0.0, Backend 1.2.2, Frontend 1.2.2 and GUI-only SDL3 SDK 3.4.16 releases are published and consumed by the merged main path. It still fails closed on any missing or mismatched asset and never silently falls back to source delivery.
 
 **Current hybrid developer/CI path:**
 
@@ -101,11 +101,11 @@ make stack-gui-dev
 
 The developer targets build/test the pinned Registry source and explicitly allow source delivery for components whose package Releases are not published yet.
 
-The current development profile reuses the existing Kernel 1.2.1 Release package, including the pinned logger 0.1.0 SDK, and selects Backend 1.2.1 as a native `cmake-prefix-v1` artifact. Runtime and Frontend remain source-delivered by the current Catalog; GUI-SDL also builds the checksum-pinned SDL3 3.4.16 source archive. This hybrid path is for contributor/CI validation only and is not the ordinary consumer installation.
+The merged consumer profile reuses the published Kernel 1.2.3 SDK plus logger C API 0.1.0, Runtime 1.0.0 module archive, Backend 1.2.2 package, Frontend Core/TUI/GUI-SDL 1.2.2 packages, Registry 1.0.1 executable and (GUI-SDL only) SDL3 SDK 3.4.16. The normal `make install` path resolves and stages those exact artifacts; it builds only the CDIN Composition Root.
 
-**Release blockers:** the corrected Registry `v0.2.0-dev.1` Release/descriptor is not published; Runtime's next immutable module Release and matching Catalog entry, Frontend Core/TUI/GUI-SDL package Releases, and the five-target SDL3 SDK Release are also missing. Therefore the default `make registry`, `make stack` and `make install` paths fail closed today. This is expected behavior, not a reason to add a source fallback.
+The explicit `*-dev` targets remain for contributors and CI that need a Registry source build or deliberate source-delivery overrides. They are separate from normal consumer installation; do not infer missing artifact publication from their continued existence.
 
-CDIN #122 remains open until the actual immutable artifacts are published, selected and staged by Registry, warm/offline consumer installs pass, and only the Composition Root is built in the normal path.
+CDIN #122 remains open only for final cold/warm/offline full-install acceptance across all targets/profiles and proof that the normal path remains source-free. CDIN #121 remains open for its complete no-Git/no-Go bootstrap and WSL-specific checks.
 
 The Product Definition and Resolved Manifest, not `deps.lock`, are authoritative for component versions and source revisions. `deps.lock` retains non-component dependency pins and the exact Registry Release pin. See [Registry integration](development/registry.md).
 
