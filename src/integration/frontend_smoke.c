@@ -1659,6 +1659,31 @@ typedef struct cdin_tui_context {
     uint8_t *client_buffer;
 } cdin_tui_context;
 
+#ifdef _WIN32
+static void cdin_tui_trace_console_state(
+    cdin_tui_context *context, const char *stage)
+{
+    HANDLE input;
+    DWORD mode = 0u;
+    DWORD pending = 0u;
+    DWORD mode_error;
+    DWORD pending_error;
+    BOOL mode_ok;
+    BOOL pending_ok;
+    if (context == NULL || context->log == NULL || context->log->logger == NULL) return;
+    input = GetStdHandle(STD_INPUT_HANDLE);
+    mode_ok = GetConsoleMode(input, &mode);
+    mode_error = mode_ok ? ERROR_SUCCESS : GetLastError();
+    pending_ok = GetNumberOfConsoleInputEvents(input, &pending);
+    pending_error = pending_ok ? ERROR_SUCCESS : GetLastError();
+    MMLLOG_INFO(context->log->logger,
+        "Windows TUI console state: stage=%s input=%p type=%lu mode_ok=%d mode=0x%08lx mode_error=%lu pending_ok=%d pending=%lu pending_error=%lu",
+        stage, (void *)input, (unsigned long)GetFileType(input), (int)mode_ok,
+        (unsigned long)mode, (unsigned long)mode_error, (int)pending_ok,
+        (unsigned long)pending, (unsigned long)pending_error);
+}
+#endif
+
 /* The Backend wakeup callback may run on a worker thread on Windows.
  * Keep every access to these shared flags atomic on that platform. On POSIX,
  * Backend wakeups are serialized through the nonblocking self-pipe; the flags
@@ -2743,26 +2768,16 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
     }
     context.terminal_opened = 1;
 #ifdef _WIN32
-    {
-        HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
-        DWORD mode = 0u;
-        DWORD pending = 0u;
-        BOOL mode_ok = GetConsoleMode(input, &mode);
-        DWORD mode_error = mode_ok ? ERROR_SUCCESS : GetLastError();
-        BOOL pending_ok = GetNumberOfConsoleInputEvents(input, &pending);
-        DWORD pending_error = pending_ok ? ERROR_SUCCESS : GetLastError();
-        MMLLOG_INFO(log->logger,
-            "Windows TUI console ready: input=%p type=%lu mode_ok=%d mode=0x%08lx mode_error=%lu pending_ok=%d pending=%lu pending_error=%lu",
-            (void *)input, (unsigned long)GetFileType(input), (int)mode_ok,
-            (unsigned long)mode, (unsigned long)mode_error, (int)pending_ok,
-            (unsigned long)pending, (unsigned long)pending_error);
-    }
+    cdin_tui_trace_console_state(&context, "after-terminal-open");
 #endif
     if (cdin_tui_create_wakeup_source(&context) != 0 ||
         cdin_tui_install_termination_handler(&context) != 0) {
         MMLLOG_ERROR(log->logger, "Could not initialize TUI wakeup and signal sources");
         goto cleanup;
     }
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-wakeup-init");
+#endif
 
     runtime_root = options->runtime_root;
     if (runtime_root == NULL || runtime_root[0] == '\0') runtime_root = getenv("CDIN_RUNTIME_ROOT");
@@ -2795,11 +2810,17 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
                      cdin_backend_status_name(backend_status));
         goto cleanup;
     }
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-backend-start");
+#endif
     if (cdin_frontend_extensions_load(
             context.backend, options, log, &loaded_extensions) != 0) {
         MMLLOG_ERROR(log->logger, "Could not load the requested trusted Runtime extensions for TUI");
         goto cleanup;
     }
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-extension-load");
+#endif
     backend_status = cdin_backend_pump(context.backend, 64u, &processed);
     if (backend_status != CDIN_BACKEND_OK) {
         MMLLOG_ERROR(log->logger, "Backend initial pump failed for TUI: %s",
@@ -2865,6 +2886,9 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
         MMLLOG_ERROR(log->logger, "Frontend TUI could not apply the initial attached snapshot");
         goto cleanup;
     }
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-initial-snapshot");
+#endif
     context.defer_line_requests = 0;
     if (cdin_tui_make_scratch_path(&context) != 0) {
         MMLLOG_ERROR(log->logger, "Could not allocate a unique scratch document path");
@@ -2883,6 +2907,9 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
     protocol_status = cdin_frontend_session_request_command(
         &context.session, "document.new", context.scratch_path);
     if (protocol_status != CDIN_FRONTEND_PROTOCOL_OK) goto protocol_failure;
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-document-new");
+#endif
     cdin_tui_backend_ready_set(&context);
 
     memset(&loop, 0, sizeof(loop));
