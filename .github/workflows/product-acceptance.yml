@@ -30,10 +30,9 @@ permissions:
   contents: read
 
 concurrency:
-  # PR revisions share a group so stale PR matrices are cancelled; pushes get
-  # an immutable run-specific group and cannot cancel the previous push matrix.
-  group: product-acceptance-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Each full product matrix is immutable for its own workflow run.
+  group: product-acceptance-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   installed-product:
