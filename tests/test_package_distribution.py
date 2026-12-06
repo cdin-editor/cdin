@@ -154,17 +154,27 @@ class InstalledDistributionTests(unittest.TestCase):
         path.write_text(json.dumps(manifest, sort_keys=True) + "\n", encoding="utf-8")
         return path
 
-    def package(self, *, profile: str = "tui", run_smoke: bool | None = None) -> dict:
+    def package(
+        self,
+        *,
+        profile: str = "tui",
+        run_smoke: bool | None = None,
+        product_version: str = "",
+    ) -> dict:
         if run_smoke is None:
             run_smoke = os.name != "nt"
-        return package_distribution(
-            prefix=self.prefix,
-            workspace=self.workspace,
-            output_directory=self.output,
-            profile=profile,
-            source_revision="a" * 40,
-            run_smoke=run_smoke,
-        )
+        # CI sets CDIN_PRODUCT_VERSION for the whole release-candidate job.
+        # Keep ordinary fixture tests on the numeric project version unless a
+        # test explicitly opts into a tagged product version.
+        with patch.dict(os.environ, {"CDIN_PRODUCT_VERSION": product_version}):
+            return package_distribution(
+                prefix=self.prefix,
+                workspace=self.workspace,
+                output_directory=self.output,
+                profile=profile,
+                source_revision="a" * 40,
+                run_smoke=run_smoke,
+            )
 
     def test_packages_installed_prefix_and_verifies_manifest_checksums(self) -> None:
         result = self.package()
@@ -198,8 +208,7 @@ class InstalledDistributionTests(unittest.TestCase):
             script.replace("cdin 0.3.0", "cdin 0.3.0-beta.1"),
             encoding="utf-8",
         )
-        with patch.dict(os.environ, {"CDIN_PRODUCT_VERSION": "v0.3.0-beta.1"}):
-            result = self.package(run_smoke=True)
+        result = self.package(run_smoke=True, product_version="v0.3.0-beta.1")
         archive = Path(result["archive"])
         manifest = json.loads(Path(result["manifest"]).read_text(encoding="utf-8"))
         self.assertTrue(archive.name.startswith("cdin-0.3.0-beta.1-"))
@@ -215,9 +224,8 @@ class InstalledDistributionTests(unittest.TestCase):
         self.assertEqual(build_info["product_version"], "0.3.0-beta.1")
 
     def test_rejects_invalid_beta_semver_override(self) -> None:
-        with patch.dict(os.environ, {"CDIN_PRODUCT_VERSION": "0.3.0-beta.01"}):
-            with self.assertRaisesRegex(DistributionError, "leading zero"):
-                self.package(run_smoke=False)
+        with self.assertRaisesRegex(DistributionError, "leading zero"):
+            self.package(run_smoke=False, product_version="0.3.0-beta.01")
 
     def test_tui_distribution_rejects_sdl3(self) -> None:
         library = self.prefix / "lib" / "libSDL3.a"
