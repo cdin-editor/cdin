@@ -36,23 +36,28 @@ class BuildPathsTests(unittest.TestCase):
                 self.assertEqual(build_root(checkout), checkout / "build")
                 self.assertEqual(dist_root(checkout), checkout / "dist")
 
-    def test_absolute_external_root_redirects_all_generated_trees(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="cdin-work-root-") as temporary:
-            external = Path(temporary).resolve()
-            with patch.dict(os.environ, {"CDIN_WORK_ROOT": str(external)}):
-                self.assertEqual(work_root(), external)
-                self.assertEqual(deps_root(), external / ".deps")
-                self.assertEqual(build_root(), external / "build")
-                self.assertEqual(dist_root(), external / "dist")
+    def test_dedicated_cache_root_redirects_all_generated_trees(self) -> None:
+        external = Path.home().resolve() / ".cache" / "cdin-work"
+        with patch.dict(os.environ, {"CDIN_WORK_ROOT": str(external)}):
+            self.assertEqual(work_root(), external)
+            self.assertEqual(deps_root(), external / ".deps")
+            self.assertEqual(build_root(), external / "build")
+            self.assertEqual(dist_root(), external / "dist")
 
     def test_relative_override_is_rejected(self) -> None:
         with patch.dict(os.environ, {"CDIN_WORK_ROOT": ".cache/cdin"}):
-            with self.assertRaisesRegex(ValueError, "absolute path"):
+            with self.assertRaisesRegex(ValueError, "must be exactly"):
                 work_root()
 
+    def test_arbitrary_absolute_override_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="cdin-untrusted-work-root-") as temporary:
+            with patch.dict(os.environ, {"CDIN_WORK_ROOT": temporary}):
+                with self.assertRaisesRegex(ValueError, "must be exactly"):
+                    work_root()
+
     def test_path_inside_checkout_is_rejected(self) -> None:
-        with patch.dict(os.environ, {"CDIN_WORK_ROOT": str(ROOT / ".cache/cdin")}):
-            with self.assertRaisesRegex(ValueError, "outside the CDIN source checkout"):
+        with patch.dict(os.environ, {"CDIN_WORK_ROOT": str(ROOT / ".cache" / "cdin")}):
+            with self.assertRaisesRegex(ValueError, "must be exactly"):
                 work_root()
 
     def test_clean_rejects_symlinked_generated_parent(self) -> None:
@@ -95,7 +100,7 @@ class BuildPathsTests(unittest.TestCase):
 
     def test_checkout_root_itself_is_rejected(self) -> None:
         with patch.dict(os.environ, {"CDIN_WORK_ROOT": str(ROOT)}):
-            with self.assertRaisesRegex(ValueError, "outside the CDIN source checkout"):
+            with self.assertRaisesRegex(ValueError, "must be exactly"):
                 work_root()
 
 
