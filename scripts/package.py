@@ -16,7 +16,7 @@ try:
 except ImportError:  # Direct execution: scripts/ is sys.path[0].
     from build_paths import dist_root
 
-DIST = dist_root()
+DIST = dist_root(ROOT)
 OUTPUT = DIST / "cdin-composition-root-source.zip"
 EXCLUDED_PARTS = {
     ".git",
