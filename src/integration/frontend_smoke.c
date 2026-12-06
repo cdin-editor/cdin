@@ -61,6 +61,10 @@ typedef struct cdin_inproc_transport {
     size_t outgoing_message_index;
     cdin_frontend_protocol_message_type outgoing_message_type;
     int outgoing_waiting_ack;
+    int expect_duplicate_ime_commit;
+    int duplicate_ime_commit_rejected;
+    uint64_t expected_duplicate_composition_id;
+    cdin_backend_status duplicate_ime_commit_status;
 } cdin_inproc_transport;
 
 int cdin_frontend_extensions_load(cdin_backend *backend,
@@ -125,7 +129,26 @@ static int process_inbound_frame(cdin_inproc_transport *transport)
     if (transport->outgoing_waiting_ack && inbound.type != CDIN_FRONTEND_PROTOCOL_ACK) return -1;
     status = cdin_backend_frontend_receive(
         transport->frontend, transport->incoming, transport->incoming_expected);
-    if (status != CDIN_BACKEND_OK) return -1;
+    if (status != CDIN_BACKEND_OK) {
+        uint64_t composition_id = 0u;
+        if (transport->expect_duplicate_ime_commit &&
+            inbound.type == CDIN_FRONTEND_PROTOCOL_INPUT_TEXT &&
+            cdin_frontend_protocol_payload_get_uint(
+                inbound.payload, inbound.payload_length, "composition_id",
+                &composition_id) == CDIN_FRONTEND_PROTOCOL_OK &&
+            composition_id == transport->expected_duplicate_composition_id) {
+            /* A duplicate commit is expected to be rejected by Backend's
+             * protocol-state validator. Consume this one negative response so
+             * the in-process frame parser remains synchronized for the
+             * subsequent read-only document verification. All other failures
+             * remain hard transport errors. */
+            transport->expect_duplicate_ime_commit = 0;
+            transport->duplicate_ime_commit_rejected = 1;
+            transport->duplicate_ime_commit_status = status;
+            return 0;
+        }
+        return -1;
+    }
     status = cdin_backend_pump(transport->backend, 64u, &processed);
     if (status != CDIN_BACKEND_OK) return -1;
     if (transport->outgoing_waiting_ack) {
@@ -226,7 +249,7 @@ static ptrdiff_t cdin_inproc_read(void *context, uint8_t *buffer, size_t length)
 /* Drain exactly one atomic Backend-to-Frontend flush group. Every group is
  * acknowledged through the public Frontend session API before the next event
  * is sent, so the smoke test exercises the real queue/ACK backpressure path. */
-static int drain_frontend_batch(
+static int drain_frontend_batch_ex(
     cdin_inproc_transport *transport,
     cdin_frontend_session *session,
     const char *expected_scope,
@@ -235,7 +258,8 @@ static int drain_frontend_batch(
     uint64_t *out_version,
     uint8_t *out_line_bytes,
     size_t out_line_capacity,
-    size_t *out_line_length)
+    size_t *out_line_length,
+    uint64_t *out_layout_revision)
 {
     size_t attempt;
     int saw_flush = 0;
@@ -245,6 +269,7 @@ static int drain_frontend_batch(
     if (out_view_id != NULL && out_view_id_capacity != 0u) out_view_id[0] = '\0';
     if (out_version != NULL) *out_version = 0u;
     if (out_line_length != NULL) *out_line_length = 0u;
+    if (out_layout_revision != NULL) *out_layout_revision = 0u;
 
     for (attempt = 0u; attempt < 256u; attempt++) {
         cdin_frontend_protocol_message_view message;
@@ -254,7 +279,14 @@ static int drain_frontend_batch(
 
         if (message.type == CDIN_FRONTEND_PROTOCOL_ERROR) return -1;
 
-        if (message.type == CDIN_FRONTEND_PROTOCOL_VIEW_INVALIDATE) {
+        if (message.type == CDIN_FRONTEND_PROTOCOL_UI_LAYOUT) {
+            if (out_layout_revision != NULL &&
+                cdin_frontend_protocol_payload_get_uint(
+                    message.payload, message.payload_length, "revision",
+                    out_layout_revision) != CDIN_FRONTEND_PROTOCOL_OK) {
+                return -1;
+            }
+        } else if (message.type == CDIN_FRONTEND_PROTOCOL_VIEW_INVALIDATE) {
             size_t view_id_length = 0u;
             if (out_view_id != NULL && out_view_id_capacity != 0u &&
                 cdin_frontend_protocol_payload_get_text(
@@ -325,6 +357,103 @@ static int drain_frontend_batch(
         }
     }
     (void)saw_flush;
+    return -1;
+}
+
+static int drain_frontend_batch(
+    cdin_inproc_transport *transport,
+    cdin_frontend_session *session,
+    const char *expected_scope,
+    char *out_view_id,
+    size_t out_view_id_capacity,
+    uint64_t *out_version,
+    uint8_t *out_line_bytes,
+    size_t out_line_capacity,
+    size_t *out_line_length)
+{
+    return drain_frontend_batch_ex(
+        transport, session, expected_scope, out_view_id, out_view_id_capacity,
+        out_version, out_line_bytes, out_line_capacity, out_line_length, NULL);
+}
+
+static int send_command_and_drain_layout(
+    cdin_inproc_transport *transport,
+    cdin_frontend_session *session,
+    const char *name,
+    const char *path,
+    char *view_id,
+    size_t view_id_capacity,
+    uint64_t *version,
+    uint64_t *layout_revision)
+{
+    if (cdin_frontend_session_request_command(session, name, path) !=
+        CDIN_FRONTEND_PROTOCOL_OK) return -1;
+    return drain_frontend_batch_ex(
+        transport, session, "snapshot", view_id, view_id_capacity, version,
+        NULL, 0u, NULL, layout_revision);
+}
+
+static int drain_pane_splitter_result(
+    cdin_inproc_transport *transport,
+    cdin_frontend_session *session,
+    uint64_t expected_request_id,
+    const char *expected_status,
+    uint64_t expected_layout_revision)
+{
+    size_t attempt;
+    int saw_result = 0;
+    int saw_flush = 0;
+    if (transport == NULL || session == NULL || expected_status == NULL ||
+        cdin_backend_frontend_pending(transport->frontend) == 0u) return -1;
+
+    for (attempt = 0u; attempt < 256u; attempt++) {
+        cdin_frontend_protocol_message_view message;
+        if (cdin_frontend_session_receive(session, &message) !=
+            CDIN_FRONTEND_PROTOCOL_OK) return -1;
+        if (message.type == CDIN_FRONTEND_PROTOCOL_ERROR) return -1;
+        if (message.type == CDIN_FRONTEND_PROTOCOL_PANE_SPLITTER_RESULT) {
+            char status[32];
+            size_t status_length = 0u;
+            uint64_t request_id = 0u;
+            uint64_t layout_revision = 0u;
+            if (cdin_frontend_protocol_payload_get_text(
+                    message.payload, message.payload_length, "status",
+                    status, sizeof(status), &status_length) != CDIN_FRONTEND_PROTOCOL_OK ||
+                status_length == 0u ||
+                cdin_frontend_protocol_payload_get_uint(
+                    message.payload, message.payload_length, "request_id",
+                    &request_id) != CDIN_FRONTEND_PROTOCOL_OK ||
+                cdin_frontend_protocol_payload_get_uint(
+                    message.payload, message.payload_length, "layout_revision",
+                    &layout_revision) != CDIN_FRONTEND_PROTOCOL_OK ||
+                request_id != expected_request_id ||
+                strcmp(status, expected_status) != 0 ||
+                layout_revision != expected_layout_revision) {
+                return -1;
+            }
+            saw_result = 1;
+        } else if (message.type == CDIN_FRONTEND_PROTOCOL_UI_FLUSH) {
+            char scope[16];
+            size_t scope_length = 0u;
+            uint64_t sequence = 0u;
+            if (cdin_frontend_protocol_payload_get_text(
+                    message.payload, message.payload_length, "scope",
+                    scope, sizeof(scope), &scope_length) != CDIN_FRONTEND_PROTOCOL_OK ||
+                scope_length != 8u || memcmp(scope, "response", 8u) != 0 ||
+                cdin_frontend_protocol_payload_get_uint(
+                    message.payload, message.payload_length, "sequence",
+                    &sequence) != CDIN_FRONTEND_PROTOCOL_OK ||
+                sequence == 0u ||
+                cdin_frontend_session_ack(session, sequence) !=
+                    CDIN_FRONTEND_PROTOCOL_OK) {
+                return -1;
+            }
+            saw_flush = 1;
+            if (cdin_backend_frontend_pending(transport->frontend) == 0u) {
+                return saw_result && saw_flush ? 0 : -1;
+            }
+        }
+    }
     return -1;
 }
 
@@ -743,6 +872,190 @@ cleanup:
 
 static int cdin_frontend_multisession_smoke(cdin_backend *backend, cdin_log *log);
 
+static int cdin_frontend_capability_smoke(
+    cdin_inproc_transport *transport,
+    cdin_frontend_session *session,
+    cdin_log *log)
+{
+    static const uint8_t cancelled_preedit[] = "temporary-preedit";
+    static const uint8_t committed_text[] = {
+        0xd8u, 0xb3u, 0xd9u, 0x84u, 0xd8u, 0xa7u, 0xd9u, 0x85u
+    }; /* UTF-8: "سلام" */
+    char view_id[64];
+    uint64_t version = 0u;
+    uint64_t layout_revision = 0u;
+    uint64_t composition_id = 0u;
+    uint64_t after_cancel_version = 0u;
+    uint8_t line_bytes[128];
+    size_t line_length = 0u;
+    cdin_frontend_protocol_status status;
+
+    if (transport == NULL || session == NULL || log == NULL ||
+        (cdin_frontend_session_accepted_capabilities(session) &
+         (CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_IME_COMPOSITION) |
+          CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_PANE_SPLITTER_RESIZE))) !=
+         (CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_IME_COMPOSITION) |
+          CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_PANE_SPLITTER_RESIZE))) {
+        return -1;
+    }
+
+    if (send_command_and_drain_layout(
+            transport, session, "document.new", NULL,
+            view_id, sizeof(view_id), &version, &layout_revision) != 0 ||
+        view_id[0] == '\0' || layout_revision == 0u) {
+        MMLLOG_ERROR(log->logger, "Capability smoke could not create a Runtime-owned document and capture its layout revision");
+        return -1;
+    }
+
+    /* A request against an older layout must be rejected before Runtime is
+     * asked to mutate the PaneTree, even when the split ID is unknown. */
+    status = cdin_frontend_session_send_pane_splitter_resize(
+        session, 1u, "split-does-not-exist",
+        layout_revision - 1u, 5000u);
+    if (status != CDIN_FRONTEND_PROTOCOL_OK ||
+        drain_pane_splitter_result(
+            transport, session, 1u, "stale_revision", layout_revision) != 0) {
+        MMLLOG_ERROR(log->logger, "PaneTree splitter stale-revision guard failed");
+        return -1;
+    }
+
+    /* The current product Runtime has no user-facing command for creating a
+     * split. Exercise the negative path that is available through the public
+     * product API: a current-revision request for an unknown split is rejected
+     * by Runtime without changing the layout. The positive mutation remains a
+     * separate #118 blocker until a public split-creation path exists. */
+    status = cdin_frontend_session_send_pane_splitter_resize(
+        session, 2u, "split-does-not-exist", layout_revision, 5000u);
+    if (status != CDIN_FRONTEND_PROTOCOL_OK ||
+        drain_pane_splitter_result(
+            transport, session, 2u, "not_found", layout_revision) != 0) {
+        MMLLOG_ERROR(log->logger, "PaneTree splitter unknown-node rejection failed");
+        return -1;
+    }
+
+    composition_id = cdin_frontend_session_next_ime_composition_id(session);
+    if (composition_id == 0u ||
+        cdin_frontend_session_ime_start(
+            session, composition_id, view_id, version) != CDIN_FRONTEND_PROTOCOL_OK ||
+        cdin_frontend_session_ime_update(
+            session, composition_id, cancelled_preedit,
+            sizeof(cancelled_preedit) - 1u,
+            sizeof(cancelled_preedit) - 1u, 0u, 0u) != CDIN_FRONTEND_PROTOCOL_OK) {
+        MMLLOG_ERROR(log->logger, "IME preedit start/update protocol path failed");
+        return -1;
+    }
+
+    /* Preedit must remain ephemeral even while composition is active; verify
+     * the canonical document bytes before sending cancel. */
+    line_length = 0u;
+    if (cdin_frontend_session_request_lines(
+            session, view_id, 0u, 4u, version) != CDIN_FRONTEND_PROTOCOL_OK ||
+        drain_frontend_batch(
+            transport, session, "response", NULL, 0u, NULL,
+            line_bytes, sizeof(line_bytes), &line_length) != 0 ||
+        line_length != 0u) {
+        MMLLOG_ERROR(log->logger, "IME preedit mutated the canonical document");
+        return -1;
+    }
+
+    if (cdin_frontend_session_ime_cancel(
+            session, composition_id, "ime_cancelled") != CDIN_FRONTEND_PROTOCOL_OK) {
+        MMLLOG_ERROR(log->logger, "IME cancel protocol path failed");
+        return -1;
+    }
+
+    line_length = 0u;
+    if (cdin_frontend_session_request_lines(
+            session, view_id, 0u, 4u, version) != CDIN_FRONTEND_PROTOCOL_OK ||
+        drain_frontend_batch(
+            transport, session, "response", NULL, 0u, NULL,
+            line_bytes, sizeof(line_bytes), &line_length) != 0 ||
+        line_length != 0u) {
+        MMLLOG_ERROR(log->logger, "IME cancel mutated the document or its version");
+        return -1;
+    }
+
+    composition_id = cdin_frontend_session_next_ime_composition_id(session);
+    if (composition_id == 0u ||
+        cdin_frontend_session_ime_start(
+            session, composition_id, view_id, version) != CDIN_FRONTEND_PROTOCOL_OK ||
+        cdin_frontend_session_ime_update(
+            session, composition_id, committed_text, sizeof(committed_text),
+            sizeof(committed_text), 0u, 0u) != CDIN_FRONTEND_PROTOCOL_OK ||
+        cdin_frontend_session_ime_commit(
+            session, composition_id, committed_text, sizeof(committed_text)) !=
+            CDIN_FRONTEND_PROTOCOL_OK ||
+        drain_frontend_batch(
+            transport, session, "snapshot", NULL, 0u,
+            &after_cancel_version, NULL, 0u, NULL) != 0 ||
+        version == UINT64_MAX || after_cancel_version != version + 1u) {
+        MMLLOG_ERROR(log->logger, "IME exact-once commit did not advance the document version exactly once");
+        return -1;
+    }
+
+    line_length = 0u;
+    if (cdin_frontend_session_request_lines(
+            session, view_id, 0u, 4u, after_cancel_version) !=
+            CDIN_FRONTEND_PROTOCOL_OK ||
+        drain_frontend_batch(
+            transport, session, "response", NULL, 0u, NULL,
+            line_bytes, sizeof(line_bytes), &line_length) != 0 ||
+        line_length != sizeof(committed_text) ||
+        memcmp(line_bytes, committed_text, sizeof(committed_text)) != 0) {
+        MMLLOG_ERROR(log->logger, "IME commit did not preserve exact UTF-8 document bytes");
+        return -1;
+    }
+
+    /* Reusing the same composition ID must not apply the committed bytes a
+     * second time. The backend rejects a duplicate composition-tagged input. */
+    transport->expect_duplicate_ime_commit = 1;
+    transport->duplicate_ime_commit_rejected = 0;
+    transport->expected_duplicate_composition_id = composition_id;
+    transport->duplicate_ime_commit_status = CDIN_BACKEND_OK;
+    status = cdin_frontend_session_ime_commit(
+        session, composition_id, committed_text, sizeof(committed_text));
+    if (status != CDIN_FRONTEND_PROTOCOL_OK ||
+        transport->expect_duplicate_ime_commit != 0 ||
+        transport->duplicate_ime_commit_rejected == 0 ||
+        transport->duplicate_ime_commit_status != CDIN_BACKEND_INVALID_STATE) {
+        MMLLOG_ERROR(log->logger,
+            "IME duplicate commit was not rejected by Backend: send=%s rejected=%d pending=%d",
+            cdin_frontend_protocol_status_name(status),
+            transport->duplicate_ime_commit_rejected,
+            transport->expect_duplicate_ime_commit);
+        return -1;
+    }
+    MMLLOG_INFO(log->logger, "IME duplicate commit rejected by Backend status=%s",
+                cdin_backend_status_name(transport->duplicate_ime_commit_status));
+
+    line_length = 0u;
+    {
+        cdin_frontend_protocol_status read_status =
+            cdin_frontend_session_request_lines(
+                session, view_id, 0u, 4u, after_cancel_version);
+        int drain_status = read_status == CDIN_FRONTEND_PROTOCOL_OK
+            ? drain_frontend_batch(
+                transport, session, "response", NULL, 0u, NULL,
+                line_bytes, sizeof(line_bytes), &line_length)
+            : -1;
+        if (read_status != CDIN_FRONTEND_PROTOCOL_OK || drain_status != 0 ||
+            line_length != sizeof(committed_text) ||
+            memcmp(line_bytes, committed_text, sizeof(committed_text)) != 0) {
+            MMLLOG_ERROR(log->logger,
+                "IME duplicate commit idempotency read failed read_status=%s drain=%d bytes=%llu expected=%llu actual_prefix=%02x%02x%02x%02x",
+                cdin_frontend_protocol_status_name(read_status), drain_status,
+                (unsigned long long)line_length,
+                (unsigned long long)sizeof(committed_text),
+                line_bytes[0], line_bytes[1], line_bytes[2], line_bytes[3]);
+            return -1;
+        }
+    }
+
+    MMLLOG_INFO(log->logger,
+                "Frontend capability smoke passed: PaneTree stale/unknown split rejection and IME cancel/exact-once UTF-8 commit");
+    return 0;
+}
+
 int cdin_frontend_backend_smoke(cdin_backend *backend, cdin_log *log)
 {
     cdin_inproc_transport transport;
@@ -795,7 +1108,11 @@ int cdin_frontend_backend_smoke(cdin_backend *backend, cdin_log *log)
     }
 
     cdin_frontend_session_init(&session, &client, NULL, "cdin-headless-smoke");
-    protocol_status = cdin_frontend_session_set_capabilities(&session, 0u);
+    protocol_status = cdin_frontend_session_set_capabilities(
+        &session,
+        CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_DRIVER_ROLE_EVENTS) |
+        CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_PANE_SPLITTER_RESIZE) |
+        CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_IME_COMPOSITION));
     if (protocol_status != CDIN_FRONTEND_PROTOCOL_OK) {
         MMLLOG_ERROR(log->logger, "Frontend capability setup failed: %s",
                      cdin_frontend_protocol_status_name(protocol_status));
@@ -811,8 +1128,13 @@ int cdin_frontend_backend_smoke(cdin_backend *backend, cdin_log *log)
     if (protocol_status != CDIN_FRONTEND_PROTOCOL_OK ||
         message.type != CDIN_FRONTEND_PROTOCOL_HELLO_ACK ||
         session.client_id == 0u || session.session_id == 0u ||
-        session.state != CDIN_FRONTEND_SESSION_NEGOTIATED) {
-        MMLLOG_ERROR(log->logger, "Frontend HELLO_ACK validation failed");
+        session.state != CDIN_FRONTEND_SESSION_NEGOTIATED ||
+        (cdin_frontend_session_accepted_capabilities(&session) &
+         (CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_IME_COMPOSITION) |
+          CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_PANE_SPLITTER_RESIZE))) !=
+         (CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_IME_COMPOSITION) |
+          CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_PANE_SPLITTER_RESIZE))) {
+        MMLLOG_ERROR(log->logger, "Frontend HELLO_ACK validation or optional-capability acceptance failed");
         goto cleanup;
     }
 
@@ -904,6 +1226,11 @@ int cdin_frontend_backend_smoke(cdin_backend *backend, cdin_log *log)
         goto cleanup;
     }
 
+    if (cdin_frontend_capability_smoke(&transport, &session, log) != 0) {
+        MMLLOG_ERROR(log->logger, "Frontend IME/PaneTree capability product smoke failed");
+        goto cleanup;
+    }
+
     MMLLOG_INFO(log->logger,
                 "Frontend attach smoke passed: snapshot revision=%llu messages=%llu ordered flush/ACK and resize",
                 (unsigned long long)snapshot_revision,
@@ -943,7 +1270,9 @@ static int cdin_multisession_peer_open(cdin_backend *backend,
     cdin_frontend_protocol_status protocol_status;
     cdin_backend_status backend_status;
     cdin_frontend_capability_mask role_capability =
-        CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_DRIVER_ROLE_EVENTS);
+        CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_DRIVER_ROLE_EVENTS) |
+        CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_PANE_SPLITTER_RESIZE) |
+        CDIN_FRONTEND_CAP_BIT(CDIN_FRONTEND_CAP_IME_COMPOSITION);
 
     if (backend == NULL || peer == NULL || name == NULL) return -1;
     memset(peer, 0, sizeof(*peer));
@@ -972,7 +1301,7 @@ static int cdin_multisession_peer_open(cdin_backend *backend,
         message.type != CDIN_FRONTEND_PROTOCOL_HELLO_ACK ||
         peer->session.state != CDIN_FRONTEND_SESSION_NEGOTIATED ||
         peer->session.session_id == 0u ||
-        (cdin_frontend_session_accepted_capabilities(&peer->session) & role_capability) == 0u) {
+        (cdin_frontend_session_accepted_capabilities(&peer->session) & role_capability) != role_capability) {
         return -1;
     }
     return 0;
@@ -1158,7 +1487,10 @@ static int cdin_frontend_multisession_smoke(cdin_backend *backend, cdin_log *log
         cdin_multisession_peer_attach(&first, "cdin-multisession-view-1", 0, 1) != 0 ||
         cdin_multisession_peer_attach(&second, "cdin-multisession-view-2", 0, 0) != 0 ||
         cdin_frontend_session_send_key(&second.session, "left", 0u, "press") !=
-            CDIN_FRONTEND_PROTOCOL_INVALID_ARGUMENT) {
+            CDIN_FRONTEND_PROTOCOL_INVALID_ARGUMENT ||
+        cdin_frontend_session_send_pane_splitter_resize(
+            &second.session, 77u, "split-observer-must-not-mutate", 1u, 5000u) ==
+            CDIN_FRONTEND_PROTOCOL_OK) {
         MMLLOG_ERROR(log->logger, "Initial Driver/Observer assignment or permission gate failed");
         goto cleanup;
     }
