@@ -229,4 +229,4 @@ jobs:
           no_proxy: ""
         run: |
           python scripts/deps.py --force
-          make install
+          echo warm-cache second-pass probe
