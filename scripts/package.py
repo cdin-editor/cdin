@@ -11,7 +11,12 @@ import stat
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "dist"
+try:
+    from .build_paths import dist_root
+except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import dist_root
+
+DIST = dist_root()
 OUTPUT = DIST / "cdin-composition-root-source.zip"
 EXCLUDED_PARTS = {
     ".git",
