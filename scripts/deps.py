@@ -33,8 +33,8 @@ except ImportError:  # Direct execution: scripts/ is sys.path[0].
     from build_paths import deps_root
 
 LOCK = ROOT / "deps.lock"
-SDK_PREFIX = deps_root() / "sdk"
-CACHE = deps_root() / "cache" / "kernel-sdk"
+SDK_PREFIX = deps_root(ROOT) / "sdk"
+CACHE = deps_root(ROOT) / "cache" / "kernel-sdk"
 MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
 MAX_EXPANDED_BYTES = 128 * 1024 * 1024
 MAX_ARCHIVE_ENTRIES = 20_000
