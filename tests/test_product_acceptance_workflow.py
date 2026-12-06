@@ -12,6 +12,8 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
         content = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("  pull_request:\n", content)
         for path in (
+            '"CMakeLists.txt"',
+            '"src/main.c"',
             '"deps.lock"',
             '"registry/**"',
             '"scripts/registry.py"',
@@ -30,6 +32,8 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
         )
         self.assertIn('  push:\n    # Keep release branches eligible for exact-head installed-product acceptance.\n    branches: [main, "release/*"]', content)
         self.assertIn("  workflow_dispatch:", content)
+        self.assertIn('    tags: ["v*"]', content)
+        self.assertIn("CDIN_PRODUCT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}", content)
 
     def test_matrix_shell_is_selected_per_step_not_from_defaults(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
