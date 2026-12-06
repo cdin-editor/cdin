@@ -52,7 +52,7 @@ class ImmutableProductReleaseWorkflowTests(unittest.TestCase):
 
     def test_caller_grants_publisher_permissions_and_optional_release_token(self) -> None:
         for permission in (
-            "contents: read",
+            "contents: write",
             "actions: read",
             "id-token: write",
             "attestations: write",
