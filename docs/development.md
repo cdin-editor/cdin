@@ -15,7 +15,7 @@ The [Architecture](architecture.md) document describes ownership and runtime beh
 | `src/cli/` | Small launcher argument parser. |
 | `src/diagnostics/` | CDIN logger adapter and Backend log callback. |
 | `include/cdin/` | Private headers shared by launcher modules. |
-| `scripts/deps.py` | Download, validate and atomically install the pinned Kernel 1.2.1 + logger 0.1.0 SDK Release package. |
+| `scripts/deps.py` | Download, validate and atomically install the pinned Kernel 1.2.3 + logger 0.1.0 SDK Release package. |
 | `scripts/registry.py` | Acquire the pinned Registry Release binary/Catalog by default; validate, resolve, prepare, verify and replay the component workspace. Its explicit `--source-build` switch is for Registry development only. |
 | `scripts/registry_version.py` | Read package versions from the Resolved Manifest for CMake package checks. |
 | `scripts/build_stack.py` | Artifact-only consumer orchestration; source-delivered components are accepted only under the explicit developer/CI opt-in. |
