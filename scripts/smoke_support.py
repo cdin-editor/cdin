@@ -8,9 +8,14 @@ from pathlib import Path
 from typing import Pattern
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD_BIN = ROOT / "build" / "stack" / "cdin"
-INSTALL_BIN = ROOT / ".deps" / "install" / "bin"
-CMAKE_CACHE = ROOT / "build" / "stack" / "cdin" / "CMakeCache.txt"
+try:
+    from .build_paths import build_root, deps_root
+except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import build_root, deps_root
+
+BUILD_BIN = build_root() / "stack" / "cdin"
+INSTALL_BIN = deps_root() / "install" / "bin"
+CMAKE_CACHE = BUILD_BIN / "CMakeCache.txt"
 
 
 def resolve_cdin_executable() -> Path:
@@ -58,10 +63,10 @@ def resolve_runtime_root() -> Path:
     if not configured.is_absolute():
         raise RuntimeError("configured Runtime package root must be absolute")
     expected = Path(os.path.abspath(os.fspath(configured)))
-    deps_root = ROOT / ".deps"
-    if deps_root.is_symlink() or not deps_root.is_dir():
+    dependency_root = deps_root()
+    if dependency_root.is_symlink() or not dependency_root.is_dir():
         raise RuntimeError("CDIN dependency root is missing or unsafe")
-    deps_resolved = deps_root.resolve(strict=True)
+    deps_resolved = dependency_root.resolve(strict=True)
 
     # Reject symlinks in every path component, including ancestors, before
     # resolving the selected package and checking its containment.
