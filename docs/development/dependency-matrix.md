@@ -1,8 +1,8 @@
 # Dependency and delivery matrix
 
-## Merged artifact-first product — 2026-12-06
+## Pre-Beta merged artifact-first baseline — 2026-12-06
 
-CDIN PR [#149](https://github.com/cdin-editor/cdin/pull/149) merged to `main` at `62efb87caeeba4da09c2e821107915b78909c505`. The table below describes the current Product Definitions and immutable release pins, not an unmerged candidate.
+CDIN PR [#149](https://github.com/cdin-editor/cdin/pull/149) merged to `main` at `62efb87caeeba4da09c2e821107915b78909c505`. This table records the dependency baseline before Beta candidate PR [#162](https://github.com/cdin-editor/cdin/pull/162); the candidate Catalog/lock state is documented separately below.
 
 | Component / environment | Current identity | Delivery and scope | Immutable source / release identity | Acceptance state |
 | --- | --- | --- | --- | --- |
@@ -51,7 +51,7 @@ Runtime is a transitive Backend dependency selected from the Registry Catalog. F
 
 ## Registry and artifact-delivery policy
 
-Merged CDIN main uses a checked-in static Catalog at `registry/catalog-index.json`, pinned by `tooling.cdin_catalog.sha256` in `deps.lock`. Its six `entries` bind Backend 1.2.2, Frontend Core/TUI/GUI-SDL 1.2.2, Kernel 1.2.3 and Runtime metadata assets to exact public Release URLs and GitHub-published SHA-256 digests. Current main still selects Runtime 1.0.0; CDIN issue #157 tracks the Runtime entry and Catalog file digest update together for v1.1.0. Registry validates the Catalog schema, downloads only those declared metadata bytes, verifies each digest, then performs dependency/contract resolution. The Catalog file is content-pinned and verified before every Registry invocation. The generic dynamic Catalog bundled with Registry v1.0.1 remains verified as part of the immutable Registry bundle, but CDIN does not pass it to product resolution.
+The pre-Beta merged-main baseline used the checked-in static Catalog at `registry/catalog-index.json`, pinned by `tooling.cdin_catalog.sha256` in `deps.lock`. Its six `entries` bound Backend 1.2.2, Frontend Core/TUI/GUI-SDL 1.2.2, Kernel 1.2.3 and Runtime 1.0.0 metadata to exact public Release URLs and GitHub-published SHA-256 digests. Beta candidate PR #162 advances the Runtime entry to immutable v1.1.0 metadata and updates the Catalog digest in `deps.lock` as one change. Registry validates the Catalog schema, downloads only those declared metadata bytes, verifies each digest, then performs dependency/contract resolution. The Catalog file is content-pinned and verified before every Registry invocation. The generic dynamic Catalog bundled with Registry v1.0.1 remains verified as part of the immutable Registry bundle, but CDIN does not pass it to product resolution.
 
 ADR-0028 `release_sources` remains available to consumers that intentionally follow new releases dynamically. CDIN product definitions pin exact versions, so discovery adds no value to the current product configuration and would add unnecessary cross-repository API calls. Component publishers continue to generate canonical metadata JSON as GitHub Release Assets; new per-version metadata files must not be added under component `registry/releases/` directories.
 
