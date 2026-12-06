@@ -22,6 +22,11 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+try:
+    from .build_paths import deps_root, dist_root
+except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import deps_root, dist_root
+
 
 
 def percentile(values: list[float], quantile: float) -> float:
@@ -209,7 +214,7 @@ def run_check(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    default_executable = ROOT / ".deps" / "install" / "bin" / (
+    default_executable = deps_root() / "install" / "bin" / (
         "cdin.exe" if os.name == "nt" else "cdin"
     )
     parser.add_argument("--executable", type=Path, default=default_executable)
@@ -219,7 +224,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--sample-interval-ms", type=float, default=10.0)
     parser.add_argument("--timeout-seconds", type=float, default=60.0)
     parser.add_argument(
-        "--output", type=Path, default=ROOT / "dist" / "cdin-headless-benchmark.json"
+        "--output", type=Path, default=dist_root() / "cdin-headless-benchmark.json"
     )
     return parser
 
