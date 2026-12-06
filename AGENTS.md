@@ -378,6 +378,8 @@ Pipeline reusable workflow ref and helper-code ref must remain aligned. Follow t
 
 Use explicit least-privilege GitHub Actions permissions and repository/organization secrets. Fail early if the required write credential is absent or cannot create/update the required tag and release assets. Do not log tokens. Do not infer write access from a YAML `permissions` declaration alone; inspect actual workflow logs and repository/organization Actions policy when GitHub reports 403 or integration permission errors.
 
+The normal artifact-first consumer uses the checked-in, digest-pinned CDIN Product Catalog and canonical public Release-asset URLs; it does not perform cross-repository Release/tag REST API discovery and does not require a cross-repository read token. Keep `GH_TOKEN` separate for same-repository GitHub CLI operations. Bootstraps must verify every downloaded descriptor, Catalog, executable and SDK archive against the immutable lock/descriptor identity, use HTTPS with a strict redirect allowlist, and never leak credentials to ordinary metadata or asset hosts. Should a future design reintroduce dynamic cross-repository API discovery, require an explicit least-privilege read credential for only the repositories involved and fail closed when it is absent; do not silently reuse the repository-scoped Actions token. Never store a token in source, a lock, Catalog, Product Definition, command argument, log or distributed package.
+
 A successful build is not a successful release. Report tag creation, Release publication, asset verification and actual download verification as separate outcomes.
 
 ## 9. Product capabilities and integration gates
