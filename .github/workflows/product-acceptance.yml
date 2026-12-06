@@ -21,18 +21,16 @@ on:
       - "tests/test_registry_bootstrap.py"
       - "tests/test_deps.py"
   push:
-    branches:
-      - main
-      - 'release/**'
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # Each full product matrix is immutable for its own workflow run.
-  group: product-acceptance-${{ github.run_id }}
-  cancel-in-progress: false
+  # Cancel obsolete PR revisions, but never let a push cancel another run.
+  group: product-acceptance-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   installed-product:
