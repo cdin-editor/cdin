@@ -25,6 +25,17 @@ class BuildPathsTests(unittest.TestCase):
             self.assertEqual(build_root(), ROOT / "build")
             self.assertEqual(dist_root(), ROOT / "dist")
 
+    def test_default_paths_follow_an_injected_checkout_root(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="cdin-checkout-root-") as temporary:
+            checkout = Path(temporary).resolve() / "checkout"
+            checkout.mkdir()
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("CDIN_WORK_ROOT", None)
+                self.assertEqual(work_root(checkout), checkout)
+                self.assertEqual(deps_root(checkout), checkout / ".deps")
+                self.assertEqual(build_root(checkout), checkout / "build")
+                self.assertEqual(dist_root(checkout), checkout / "dist")
+
     def test_absolute_external_root_redirects_all_generated_trees(self) -> None:
         with tempfile.TemporaryDirectory(prefix="cdin-work-root-") as temporary:
             external = Path(temporary).resolve()
