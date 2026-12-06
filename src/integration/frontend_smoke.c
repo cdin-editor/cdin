@@ -1635,6 +1635,7 @@ typedef struct cdin_tui_context {
     HANDLE wake_event;
     HANDLE resize_timer;
     int control_handler_installed;
+    volatile LONG backend_log_trace_count;
 #else
     int wake_read;
     int wake_write;
@@ -1701,7 +1702,60 @@ static void cdin_tui_trace_console_state(
         (unsigned long)crt_error_mode,
         (int)pending_ok, (unsigned long)pending);
 }
+ 
+static const char *cdin_tui_backend_log_tag(const char *message)
+{
+    if (message == NULL) return "empty";
+    if (strstr(message, "kernel initialized") != NULL) return "kernel-init";
+    if (strstr(message, "logger options configured") != NULL) return "logger-config";
+    if (strstr(message, "connected abi=") != NULL) return "kernel-connected";
+    if (strstr(message, "instance created") != NULL) return "backend-created";
+    if (strstr(message, "startup requested") != NULL) return "start-requested";
+    if (strstr(message, "session metadata allocated") != NULL) return "session-created";
+    if (strstr(message, "worker pool ready") != NULL) return "worker-pool-created";
+    if (strstr(message, "extension resolver enabled") != NULL) return "resolver-init";
+    if (strstr(message, "runtime started") != NULL) return "runtime-started";
+    if (strstr(message, "Lua state created") != NULL) return "lua-host-ready";
+    if (strstr(message, "Runtime Host started") != NULL) return "runtime-host-ready";
+    if (strstr(message, "in-process frontend protocol ready") != NULL) return "protocol-ready";
+    if (strstr(message, "instance started") != NULL) return "backend-started";
+    return "other";
+}
+
+/* Backend logs pass through this callback during startup. Compare the console
+ * input mode on both sides of the actual application logger callback so a
+ * logger-side console mutation cannot be confused with a Backend stage. */
+static void cdin_tui_backend_log_sink(void *opaque, int level,
+                                      const char *message, size_t length)
+{
+    cdin_tui_context *context = (cdin_tui_context *)opaque;
+#ifdef _WIN32
+    LONG sequence;
+    HANDLE input;
+    DWORD mode_before = 0u;
+    DWORD mode_after = 0u;
+    BOOL mode_before_ok;
+    BOOL mode_after_ok;
 #endif
+    if (context == NULL || context->log == NULL || context->log->logger == NULL) return;
+#ifdef _WIN32
+    sequence = InterlockedIncrement(&context->backend_log_trace_count);
+    input = GetStdHandle(STD_INPUT_HANDLE);
+    mode_before_ok = GetConsoleMode(input, &mode_before);
+#endif
+    cdin_log_backend_sink(context->log, level, message, length);
+#ifdef _WIN32
+    if (sequence <= 96L) {
+        mode_after_ok = GetConsoleMode(input, &mode_after);
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY Backend log callback: index=%ld tag=%s level=%d bytes=%lu input=%p before_ok=%d before=0x%08lx after_ok=%d after=0x%08lx",
+            (long)sequence, cdin_tui_backend_log_tag(message), level,
+            (unsigned long)length, (void *)input, (int)mode_before_ok,
+            (unsigned long)mode_before, (int)mode_after_ok,
+            (unsigned long)mode_after);
+    }
+#endif
+}
 
 /* The Backend wakeup callback may run on a worker thread on Windows.
  * Keep every access to these shared flags atomic on that platform. On POSIX,
@@ -2810,9 +2864,12 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
     config.enable_lua = 1;
     config.enable_headless_protocol = 1;
     config.log_output = CDIN_BACKEND_LOG_OUTPUT_CALLBACK;
-    config.log_level = CDIN_BACKEND_LOG_INFO;
-    config.log_callback = cdin_log_backend_sink;
-    config.log_context = log;
+    /* TRACE is temporary in this smoke diagnostic: capture each Backend
+     * startup boundary without forwarding the extra records to the INFO-only
+     * user-facing logger. */
+    config.log_level = CDIN_BACKEND_LOG_TRACE;
+    config.log_callback = cdin_tui_backend_log_sink;
+    config.log_context = &context;
     config.wakeup_callback = cdin_tui_backend_wakeup;
     config.wakeup_context = &context;
 
