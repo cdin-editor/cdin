@@ -13,8 +13,8 @@ try:
 except ImportError:  # Direct execution: scripts/ is sys.path[0].
     from build_paths import build_root, deps_root
 
-BUILD_BIN = build_root() / "stack" / "cdin"
-INSTALL_BIN = deps_root() / "install" / "bin"
+BUILD_BIN = build_root(ROOT) / "stack" / "cdin"
+INSTALL_BIN = deps_root(ROOT) / "install" / "bin"
 CMAKE_CACHE = BUILD_BIN / "CMakeCache.txt"
 
 
@@ -63,7 +63,7 @@ def resolve_runtime_root() -> Path:
     if not configured.is_absolute():
         raise RuntimeError("configured Runtime package root must be absolute")
     expected = Path(os.path.abspath(os.fspath(configured)))
-    dependency_root = deps_root()
+    dependency_root = deps_root(ROOT)
     if dependency_root.is_symlink() or not dependency_root.is_dir():
         raise RuntimeError("CDIN dependency root is missing or unsafe")
     deps_resolved = dependency_root.resolve(strict=True)
