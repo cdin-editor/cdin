@@ -22,9 +22,7 @@ on:
       - "tests/test_registry_bootstrap.py"
       - "tests/test_deps.py"
   push:
-    branches:
-      - main
-      - 'release/**'
+    branches: [main]
   workflow_dispatch:
     inputs:
       product_version:
