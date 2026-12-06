@@ -20,8 +20,13 @@ from pathlib import Path
 from typing import Any, Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_PREFIX = ROOT / ".deps" / "install"
-DEFAULT_OUTPUT = ROOT / "dist" / "distributions"
+try:
+    from .build_paths import deps_root, dist_root
+except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import deps_root, dist_root
+
+DEFAULT_PREFIX = deps_root() / "install"
+DEFAULT_OUTPUT = dist_root() / "distributions"
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 VERSION = re.compile(r"^project\(cdin\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)\s+LANGUAGES\s+C\)", re.MULTILINE)
 MAX_MEMBER_BYTES = 512 * 1024 * 1024
@@ -892,7 +897,7 @@ def main() -> int:
     parser.add_argument("--output-directory", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--source-revision", default=os.environ.get("CDIN_SOURCE_REVISION", ""))
     args = parser.parse_args()
-    workspace = args.workspace or ROOT / ".deps" / f"registry-workspace-{args.profile}"
+    workspace = args.workspace or deps_root() / f"registry-workspace-{args.profile}"
     source_revision = args.source_revision
     if not source_revision:
         try:
