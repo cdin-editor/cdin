@@ -5,17 +5,49 @@ on:
     branches:
       - main
       - 'release/**'
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   installed-product:
-    name: Product Acceptance trigger probe (not product acceptance)
-    runs-on: ubuntu-24.04
+    name: Matrix probe / ${{ matrix.target }} / ${{ matrix.profile }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - target: linux-x86_64
+            os: ubuntu-24.04
+            profile: tui
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+            profile: tui
+          - target: macos-x86_64
+            os: macos-15-intel
+            profile: tui
+          - target: macos-arm64
+            os: macos-15
+            profile: tui
+          - target: windows-x86_64
+            os: windows-latest
+            profile: tui
+          - target: linux-x86_64
+            os: ubuntu-24.04
+            profile: gui-sdl
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+            profile: gui-sdl
+          - target: macos-x86_64
+            os: macos-15-intel
+            profile: gui-sdl
+          - target: macos-arm64
+            os: macos-15
+            profile: gui-sdl
+          - target: windows-x86_64
+            os: windows-latest
+            profile: gui-sdl
+    runs-on: ${{ matrix.os }}
     steps:
-      - name: Verify the release branch workflow can create a job
-        run: |
-          echo "This is only a workflow trigger probe."
-          echo "It is not a product test and must never be treated as acceptance evidence."
+      - name: Matrix job created
+        run: echo "Created ${{ matrix.target }} / ${{ matrix.profile }}"
