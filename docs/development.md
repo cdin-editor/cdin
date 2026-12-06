@@ -78,6 +78,10 @@ pacman -S --needed git mingw-w64-ucrt-x86_64-go
 
 Use the `lua54` package rather than the unversioned `lua` package. The CI build selects `/ucrt64/include/lua5.4` and `/ucrt64/lib/liblua5.4.dll.a` explicitly so Lua 5.5 cannot be selected accidentally. The normal Registry binary bootstrap does not require Go. Install the UCRT64 Go package only when using the explicit Registry source-build targets. MSVC is not currently a verified build target.
 
+### WSL
+
+When using the Linux build from WSL, keep the checkout on the WSL Linux filesystem (for example `~/code/cdin`) rather than under `/mnt/c` or `/mnt/d`. Registry 1.0.1 publishes prepared workspaces with Linux `renameat2(RENAME_NOREPLACE)`; the observed DrvFS-backed `/mnt/d` mount rejects that operation with `EINVAL`. Registry compatibility is tracked in [Registry #82](https://github.com/cdin-editor/registry/issues/82). Until a fallback preserves the same atomic no-overwrite guarantee, use a checkout under the WSL home directory.
+
 ## 3. Resolve, build and test the component stack
 
 There are two intentionally separate paths.
