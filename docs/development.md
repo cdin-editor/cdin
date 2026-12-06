@@ -132,7 +132,7 @@ On Windows PowerShell, the same Makefile entry point selects native `python`. Wi
 
 ```powershell
 $env:MSYSTEM = "UCRT64"
-$env:PATH = "C:\\msys64\\ucrt64\\bin;C:\\msys64\\usr\\bin;$env:PATH"
+$env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
 ```
 
 Adjust `C:\\msys64` if MSYS2 is installed elsewhere, and ensure the UCRT64 compiler, CMake, Make, pkgconf and Lua 5.4 tools are actually installed in that environment. The MSYS2 UCRT64 terminal sets `MSYSTEM` automatically. When invoking MSYS2 Python from a POSIX-path environment, `cygpath` must be available (normally through MSYS2 `usr/bin`). When your Python installation is exposed only through the Python launcher, use `make PYTHON="py -3" install`.
