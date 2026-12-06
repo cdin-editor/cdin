@@ -135,7 +135,7 @@ $env:MSYSTEM = "UCRT64"
 $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
 ```
 
-Adjust `C:\\msys64` if MSYS2 is installed elsewhere, and ensure the UCRT64 compiler, CMake, Make, pkgconf and Lua 5.4 tools are actually installed in that environment. The MSYS2 UCRT64 terminal sets `MSYSTEM` automatically. When invoking MSYS2 Python from a POSIX-path environment, `cygpath` must be available (normally through MSYS2 `usr/bin`). When your Python installation is exposed only through the Python launcher, use `make PYTHON="py -3" install`.
+Adjust `C:\msys64` if MSYS2 is installed elsewhere, and ensure the UCRT64 compiler, CMake, Make, pkgconf and Lua 5.4 tools are actually installed in that environment. The MSYS2 UCRT64 terminal sets `MSYSTEM` automatically. When invoking MSYS2 Python from a POSIX-path environment, `cygpath` must be available (normally through MSYS2 `usr/bin`). When your Python installation is exposed only through the Python launcher, use `make PYTHON="py -3" install`.
 
 Registry source builds honor `CDIN_GOPROXY`. The default is `https://proxy.golang.org,direct`, so a broken inherited `GOPROXY` setting such as an unreliable third-party mirror does not silently break the pinned Go toolchain download. The normal binary bootstrap does not invoke Go. For a private mirror used by the developer source-build path, set `CDIN_GOPROXY` explicitly.
 
