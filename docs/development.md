@@ -233,3 +233,14 @@ The configure helper and pinned-stack builder validate SemVer and reject numeric
 Product Acceptance must create exactly ten installed-product jobs: five supported targets multiplied by TUI and GUI-SDL. It uses a static Bash shell and lets the MSYS2 setup action initialize UCRT64 on Windows. Offline verification sets the uppercase proxy variables only (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`); do not add lowercase aliases in the same step because names collide on case-insensitive Windows environments. Each run has its own concurrency identity; only obsolete pull-request revisions may cancel older PR matrices.
 
 A queued ten-job matrix is not a pass. Require all ten jobs to complete and their artifacts to verify before reporting installed-product acceptance.
+
+
+### Producing the final Beta artifact set
+
+The Product Acceptance run on the release-branch PR is a **pre-merge gate only**. Do not promote its artifacts. Once the PR is merged and the exact accepted commit is on `main`, manually dispatch **Product Acceptance** from that `main` ref with:
+
+```text
+product_version = 0.3.0-beta.1
+```
+
+That run builds and verifies the ten installed-product bundles with the full Beta version embedded in the CLI, archive filenames and distribution manifests. Record its run ID, attempt and exact source SHA. The immutable `v0.3.0-beta.1` tag must then point to the same SHA, and Pipeline #41 promotes only that exact successful workflow-dispatch run. The ordinary push-to-`main` matrix uses the numeric project version and is not the final Beta artifact set.

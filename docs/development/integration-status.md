@@ -17,14 +17,14 @@
 | Warm/offline, no-Go/no-Git, WSL | Tracked in [CDIN #158](https://github.com/cdin-editor/cdin/issues/158) | Open |
 | Installable immutable Beta publisher | [CDIN #161](https://github.com/cdin-editor/cdin/issues/161), depends on [Pipeline #41](https://github.com/m-mdy-m/pipeline/issues/41) | Not implemented |
 
-The zero-job workflow-validation issue was traced to duplicate uppercase/lowercase proxy environment aliases in Offline job steps. Product Acceptance now uses uppercase-only proxy keys and unique per-run concurrency; its exact-head PR workflow creates all ten jobs. Job creation is not acceptance: wait for all ten jobs to finish and verify their archive/checksum/Manifest outputs before changing this status.
+The zero-job workflow-validation issue was traced to duplicate uppercase/lowercase proxy environment aliases in Offline job steps. Product Acceptance now uses uppercase-only proxy keys and PR-aware concurrency; its exact-head PR workflow creates all ten jobs. Job creation is not acceptance: all ten jobs must finish and their archive/checksum/Manifest outputs must verify. The PR run is pre-merge only; final publishable artifacts must be created by a post-merge manual Product Acceptance run on the same `main` SHA with `product_version=0.3.0-beta.1`.
 
 CDIN Beta publication remains blocked until:
 - all ten Product Acceptance jobs pass on one exact PR head, including the second complete Offline `make install`;
 - Native CI and all five SDL3 SDK checks pass on the same head;
 - the extracted executable reports `cdin 0.3.0-beta.1` and `--check` succeeds outside the source checkout;
 - warm/no-Go/no-Git/WSL and clean-machine prerequisites are documented and verified;
-- Pipeline #41 provides immutable artifact promotion with checksum/Manifest/provenance validation.
+- Pipeline #41 provides immutable artifact promotion with checksum/Manifest/provenance validation from the successful post-merge `workflow_dispatch` run on `main`; the `v0.3.0-beta.1` tag must resolve to that exact run's SHA.
 
 Do not create the `v0.3.0-beta.1` tag or Release from a source ZIP, partial matrix or queued run. Stable remains separately NO-GO under CDIN #111.
 

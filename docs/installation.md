@@ -116,3 +116,8 @@ Do not distribute the current `--check` executable or experimental TUI as a comp
 ## Beta candidate status
 
 The intended next installable prerelease is `v0.3.0-beta.1`; it has not been published. The existing `v0.3.0-alpha.1` is source-only and is not an application installer. Do not install or advertise the Beta until [PR #162](https://github.com/cdin-editor/cdin/pull/162) passes exact-head Native CI, SDL3 and the full ten-job Product Acceptance, and [CDIN #161](https://github.com/cdin-editor/cdin/issues/161)/[Pipeline #41](https://github.com/m-mdy-m/pipeline/issues/41) provide a verified immutable product publisher. Lua 5.4 is still an external host dependency for the current installed distribution and must be listed as a prerequisite.
+
+
+## Beta artifact and installation status
+
+The release-branch PR Product Acceptance run is only the pre-merge check. After merge, the final installable Beta artifacts must come from a manual Product Acceptance run on the exact `main` SHA with `product_version=0.3.0-beta.1`; its ten jobs must pass and produce verified archive/checksum/Manifest sets. Pipeline #41 then promotes that exact run to a tag-backed prerelease whose tag points to the same SHA. This workflow has not yet been completed, so there is no installable `v0.3.0-beta.1` release to download.

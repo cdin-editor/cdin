@@ -59,3 +59,10 @@ See [integration status](integration-status.md), [installation](../installation.
 The next intended product candidate is `v0.3.0-beta.1`. Its CMake project base is `0.3.0`; the full version is explicitly passed as `CDIN_PRODUCT_VERSION=0.3.0-beta.1`. The packaged executable's `--version`, archive filename and distribution manifest must all agree. Product Acceptance must pass all ten target/profile jobs on the exact candidate commit, including the second full Offline `make install`, before those CI artifacts can be promoted.
 
 The existing `v0.3.0-alpha.1` is a source-only archive with `installable_application: false`; it is not the installable Beta product. The reusable immutable artifact publisher is tracked by [Pipeline #41](https://github.com/m-mdy-m/pipeline/issues/41), with CDIN integration in [#161](https://github.com/cdin-editor/cdin/issues/161). Do not create the Beta tag or GitHub Release from a source snapshot, partial/queued matrix or unverified artifact set.
+
+
+### Exact Beta artifact production and promotion
+
+The release-branch PR matrix validates the candidate but is not the source of the published Beta bundles. After merge, manually run Product Acceptance on the exact accepted `main` commit with workflow-dispatch input `product_version=0.3.0-beta.1`. Require all ten target/profile jobs to complete and independently verify each archive, checksum sidecar, distribution manifest and embedded Registry Resolved Manifest.
+
+Record the successful run ID, attempt and source SHA. Create the immutable `v0.3.0-beta.1` tag at that exact SHA; then use Pipeline #41 to promote that same workflow-dispatch run. The tag must not point at a different merge/squash commit, and the publisher must reject any source run or tag SHA mismatch. A regular push-to-`main` Product Acceptance uses the base version and is not the final Beta release artifact set.
