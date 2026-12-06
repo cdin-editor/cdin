@@ -1635,6 +1635,8 @@ typedef struct cdin_tui_context {
     HANDLE wake_event;
     HANDLE resize_timer;
     int control_handler_installed;
+    DWORD terminal_input_mode;
+    int terminal_input_mode_valid;
     volatile LONG backend_log_trace_count;
 #else
     int wake_read;
@@ -1701,6 +1703,37 @@ static void cdin_tui_trace_console_state(
         (void *)crt_error, (unsigned long)GetFileType(crt_error), (int)crt_error_mode_ok,
         (unsigned long)crt_error_mode,
         (int)pending_ok, (unsigned long)pending);
+}
+
+static int cdin_tui_ensure_raw_input_mode(cdin_tui_context *context, const char *stage)
+{
+    HANDLE input;
+    DWORD current_mode = 0u;
+    DWORD error_code;
+    if (context == NULL || !context->terminal_input_mode_valid) return -1;
+    input = GetStdHandle(STD_INPUT_HANDLE);
+    if (input == NULL || input == INVALID_HANDLE_VALUE ||
+        !GetConsoleMode(input, &current_mode)) {
+        error_code = GetLastError();
+        MMLLOG_ERROR(context->log->logger,
+                     "Could not inspect Windows TUI input mode at stage=%s: win32_error=%lu",
+                     stage != NULL ? stage : "unknown", (unsigned long)error_code);
+        return -1;
+    }
+    if (current_mode == context->terminal_input_mode) return 0;
+    if (!SetConsoleMode(input, context->terminal_input_mode)) {
+        error_code = GetLastError();
+        MMLLOG_ERROR(context->log->logger,
+                     "Could not restore Windows TUI raw input mode at stage=%s current=0x%08lx expected=0x%08lx win32_error=%lu",
+                     stage != NULL ? stage : "unknown", (unsigned long)current_mode,
+                     (unsigned long)context->terminal_input_mode, (unsigned long)error_code);
+        return -1;
+    }
+    MMLLOG_WARN(context->log->logger,
+                "Windows TUI input mode changed outside the terminal adapter; raw mode restored stage=%s current=0x%08lx expected=0x%08lx",
+                stage != NULL ? stage : "unknown", (unsigned long)current_mode,
+                (unsigned long)context->terminal_input_mode);
+    return 0;
 }
 #endif
 
@@ -1917,6 +1950,9 @@ static int cdin_tui_wait(void *opaque, uint32_t requested_events,
         ready |= CDIN_FRONTEND_TUI_EVENT_TERMINAL_READABLE;
     }
     if (cdin_tui_termination_requested(context)) ready |= CDIN_FRONTEND_TUI_EVENT_TERMINATE;
+#ifdef _WIN32
+    if (cdin_tui_ensure_raw_input_mode(context, "before-wait") != 0) return -1;
+#endif
     if (ready != 0u) {
 #ifdef _WIN32
         static unsigned int conpty_immediate_ready_trace_count = 0u;
@@ -2460,6 +2496,10 @@ static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
             (int)trace_pending_ok, (unsigned long)trace_pending);
     }
 #endif
+#ifdef _WIN32
+    if (cdin_tui_ensure_raw_input_mode(context, "before-terminal-read") != 0)
+        return CDIN_FRONTEND_TUI_IO_FAILURE;
+#endif
     amount = context->terminal.read(context->terminal.context, bytes, sizeof(bytes));
 #ifdef _WIN32
     {
@@ -2844,6 +2884,20 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
     }
     context.terminal_opened = 1;
 #ifdef _WIN32
+    {
+        HANDLE terminal_input = GetStdHandle(STD_INPUT_HANDLE);
+        if (terminal_input == NULL || terminal_input == INVALID_HANDLE_VALUE ||
+            !GetConsoleMode(terminal_input, &context.terminal_input_mode)) {
+            MMLLOG_ERROR(log->logger,
+                         "Could not capture the active Windows TUI input mode: win32_error=%lu",
+                         (unsigned long)GetLastError());
+            goto cleanup;
+        }
+        context.terminal_input_mode_valid = 1;
+        MMLLOG_INFO(log->logger,
+                    "Captured Windows TUI raw input mode: mode=0x%08lx",
+                    (unsigned long)context.terminal_input_mode);
+    }
     cdin_tui_trace_console_state(&context, "after-terminal-open");
 #endif
     if (cdin_tui_create_wakeup_source(&context) != 0 ||
@@ -2897,6 +2951,8 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
         goto cleanup;
     }
 #ifdef _WIN32
+    if (cdin_tui_ensure_raw_input_mode(&context, "after-backend-start") != 0)
+        goto cleanup;
     cdin_tui_trace_console_state(&context, "after-backend-start");
 #endif
     if (cdin_frontend_extensions_load(
