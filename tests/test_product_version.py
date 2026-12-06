@@ -93,7 +93,8 @@ class ProductVersionTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0, output)
                 self.assertIn("CDIN_PRODUCT_VERSION", output)
                 if version == "0.3.0-beta.01":
-                    self.assertIn("leading zero", output)
+                    # CMake may wrap this diagnostic across multiple lines.
+                    self.assertRegex(output, r"leading\s+zero")
                 else:
                     self.assertIn("not valid SemVer", output)
 
