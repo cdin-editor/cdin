@@ -9,9 +9,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: product-acceptance-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   installed-product:
     name: Matrix probe / ${{ matrix.target }} / ${{ matrix.profile }}
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -48,6 +53,14 @@ jobs:
             os: windows-latest
             profile: gui-sdl
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CDIN_FRONTEND_VARIANT: ${{ matrix.profile }}
+      CDIN_EXPECTED_TARGET: ${{ matrix.target }}
+      CDIN_SOURCE_REVISION: ${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Matrix job created
         run: echo "Created ${{ matrix.target }} / ${{ matrix.profile }}"
