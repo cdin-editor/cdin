@@ -47,13 +47,15 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
         self.assertIn("group: product-acceptance-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}", content)
         self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", content)
 
-    def test_product_matrix_uses_static_bash_for_every_target(self) -> None:
+    def test_product_matrix_uses_the_native_windows_toolchain_shell(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("    defaults:\n      run:\n        shell: bash", content)
-        self.assertNotIn("matrix.shell", content)
-        self.assertEqual(content.count("shell: bash"), 1)
+        native_shell = "        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}"
+        self.assertNotIn("    defaults:\\n      run:\\n        shell: bash", content)
+        self.assertEqual(content.count(native_shell), content.count("\\n        run:"))
         self.assertEqual(content.count("profile: tui"), 5)
         self.assertEqual(content.count("profile: gui-sdl"), 5)
+        self.assertIn("MSYSTEM", content)
+        self.assertIn('os.environ.get("MSYSTEM") != "UCRT64"', content)
 
 
 if __name__ == "__main__":
