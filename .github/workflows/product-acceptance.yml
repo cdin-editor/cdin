@@ -44,50 +44,44 @@ jobs:
         include:
           - target: linux-x86_64
             os: ubuntu-24.04
-            shell: bash
             profile: tui
           - target: linux-arm64
             os: ubuntu-24.04-arm
-            shell: bash
             profile: tui
           - target: macos-x86_64
             os: macos-15-intel
-            shell: bash
             profile: tui
           - target: macos-arm64
             os: macos-15
-            shell: bash
             profile: tui
           - target: windows-x86_64
             os: windows-latest
-            shell: msys2 {0}
             profile: tui
           - target: linux-x86_64
             os: ubuntu-24.04
-            shell: bash
             profile: gui-sdl
           - target: linux-arm64
             os: ubuntu-24.04-arm
-            shell: bash
             profile: gui-sdl
           - target: macos-x86_64
             os: macos-15-intel
-            shell: bash
             profile: gui-sdl
           - target: macos-arm64
             os: macos-15
-            shell: bash
             profile: gui-sdl
           - target: windows-x86_64
             os: windows-latest
-            shell: msys2 {0}
             profile: gui-sdl
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     env:
       CDIN_FRONTEND_VARIANT: ${{ matrix.profile }}
       CDIN_EXPECTED_TARGET: ${{ matrix.target }}
       CDIN_SOURCE_REVISION: ${{ github.sha }}
       CDIN_PRODUCT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      MSYSTEM: ${{ matrix.target == 'windows-x86_64' && 'UCRT64' || '' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,7 +108,6 @@ jobs:
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        shell: ${{ matrix.shell }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
@@ -123,7 +116,6 @@ jobs:
 
       - name: Install macOS build dependencies
         if: runner.os == 'macOS'
-        shell: ${{ matrix.shell }}
         run: |
           brew install cmake make pkg-config lua@5.4
           echo "$(brew --prefix lua@5.4)/bin" >> "$GITHUB_PATH"
@@ -136,7 +128,6 @@ jobs:
           python-version: "3.12"
 
       - name: Verify native runner and Windows ABI
-        shell: ${{ matrix.shell }}
         run: |
           python - <<'PY'
           import os
@@ -163,7 +154,6 @@ jobs:
           PY
 
       - name: Verify artifact-first bootstrap contracts
-        shell: ${{ matrix.shell }}
         run: |
           python -m unittest discover -s tests -p test_ci_matrix.py
           python -m unittest discover -s tests -p test_deps.py
@@ -172,19 +162,15 @@ jobs:
           python -m unittest discover -s tests -p test_package_distribution.py
 
       - name: Install the pinned Kernel/logger SDK through the consumer bootstrap
-        shell: ${{ matrix.shell }}
         run: python scripts/deps.py
 
       - name: Verify the installed SDK against the immutable lock
-        shell: ${{ matrix.shell }}
         run: python scripts/deps.py --verify
 
       - name: Install the product using consumer defaults only
-        shell: ${{ matrix.shell }}
         run: make install
 
       - name: Remove only the previous Registry workspace outputs
-        shell: ${{ matrix.shell }}
         run: |
           python - <<'PY'
           import os
@@ -237,7 +223,6 @@ jobs:
           all_proxy: http://127.0.0.1:9
           NO_PROXY: ""
           no_proxy: ""
-        shell: ${{ matrix.shell }}
         run: python scripts/deps.py --force
 
       - name: Reinstall the product using verified warm caches only
@@ -251,11 +236,9 @@ jobs:
           all_proxy: http://127.0.0.1:9
           NO_PROXY: ""
           no_proxy: ""
-        shell: ${{ matrix.shell }}
         run: make install
 
       - name: Reject developer source-build residue
-        shell: ${{ matrix.shell }}
         run: |
           python - <<'PY'
           import os
@@ -278,11 +261,9 @@ jobs:
           PY
 
       - name: Package and verify the extracted installed product
-        shell: ${{ matrix.shell }}
         run: python scripts/package_distribution.py --profile "${{ matrix.profile }}"
 
       - name: Validate target/profile archive, manifest and checksum
-        shell: ${{ matrix.shell }}
         run: |
           python - <<'PY'
           import hashlib
