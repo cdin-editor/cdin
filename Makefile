@@ -1,6 +1,7 @@
 .PHONY: help deps registry registry-gui registry-dev registry-gui-dev stack stack-gui stack-dev stack-gui-dev configure build install test check integration clean package
 WORK_ROOT ?= $(if $(strip $(CDIN_WORK_ROOT)),$(CDIN_WORK_ROOT),.)
-BUILD_DIR ?= $(WORK_ROOT)/build/standalone
+BUILD_ROOT ?= $(WORK_ROOT)/build
+BUILD_DIR ?= $(BUILD_ROOT)/standalone
 export CDIN_WORK_ROOT
 # Native Windows shells may not expose the OS variable to GNU Make consistently.
 # ComSpec is a second reliable signal; keep python3 for Unix environments.
@@ -83,4 +84,4 @@ package:
 	$(PYTHON) scripts/package.py
 
 clean:
-	$(PYTHON) scripts/clean.py --build-dir "$(BUILD_DIR)"
+	$(PYTHON) scripts/clean.py --build-dir "$(BUILD_ROOT)"
