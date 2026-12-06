@@ -28,7 +28,7 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
             "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
             content,
         )
-        self.assertIn("  push:\n    branches: [main]", content)
+        self.assertIn('  push:\n    # Keep release branches eligible for exact-head installed-product acceptance.\n    branches: [main, "release/**"]', content)
         self.assertIn("  workflow_dispatch:", content)
 
 
