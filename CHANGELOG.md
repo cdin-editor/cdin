@@ -12,6 +12,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Prepare the installable `0.3.0-beta.1` candidate with full SemVer propagation through CMake, CLI, `BUILD-INFO.json`, archive names and distribution manifests; the final published artifacts must come from an exact-SHA Product Acceptance dispatch on merged `main`.
+- Add a manual `publish-beta.yml` caller that promotes only the exact successful `main` Product Acceptance run; its reusable immutable verifier/publisher is under review in Pipeline PR #43 and does not create a tag or Release before all ten artifact sets are independently verified.
 - Keep release candidates on the PR-to-main Product Acceptance path and reserve the `main` push/manual dispatch paths for final acceptance; this avoids duplicate branch-push matrices.
 
 - Pin the CDIN-owned static Product Catalog to the published Runtime v1.1.0 module metadata asset and refresh the Catalog SHA-256 in `deps.lock`. Runtime package version 1.1.0 remains compatible with Runtime Host API and Extension Contract 1.0.0; the new `view.split` command remains gated on downstream CDIN product acceptance.
