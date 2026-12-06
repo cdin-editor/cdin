@@ -78,6 +78,10 @@ pacman -S --needed git mingw-w64-ucrt-x86_64-go
 
 Use the `lua54` package rather than the unversioned `lua` package. The CI build selects `/ucrt64/include/lua5.4` and `/ucrt64/lib/liblua5.4.dll.a` explicitly so Lua 5.5 cannot be selected accidentally. The normal Registry binary bootstrap does not require Go. Install the UCRT64 Go package only when using the explicit Registry source-build targets. MSVC is not currently a verified build target.
 
+### WSL
+
+When using the Linux build from WSL, keep the checkout on the WSL Linux filesystem (for example `~/code/cdin`) rather than under `/mnt/c` or `/mnt/d`. Registry 1.0.1 publishes prepared workspaces with Linux `renameat2(RENAME_NOREPLACE)`; the observed DrvFS-backed `/mnt/d` mount rejects that operation with `EINVAL`. Registry compatibility is tracked in [Registry #82](https://github.com/cdin-editor/registry/issues/82). Until a fallback preserves the same atomic no-overwrite guarantee, use a checkout under the WSL home directory.
+
 ## 3. Resolve, build and test the component stack
 
 There are two intentionally separate paths.
@@ -124,7 +128,7 @@ CDIN_FRONTEND_VARIANT=gui-sdl make registry
 make stack-gui
 ```
 
-On Windows PowerShell, the same Makefile entry point selects `python`. When your Python installation is exposed only through the Python launcher, use `make PYTHON="py -3" install`.
+On Windows PowerShell, the same Makefile entry point selects `python`. With native Windows CPython, the Kernel SDK installer passes native absolute Windows paths to PowerShell and does not require `cygpath`; keep the MSYS2 UCRT64 compiler, CMake, Make, pkgconf and Lua tools available on `PATH`. When invoking MSYS2 Python from a POSIX-path environment, `cygpath` must be available (normally through MSYS2 `usr/bin`); the UCRT64 shell provides that environment by default. When your Python installation is exposed only through the Python launcher, use `make PYTHON="py -3" install`.
 
 Registry source builds honor `CDIN_GOPROXY`. The default is `https://proxy.golang.org,direct`, so a broken inherited `GOPROXY` setting such as an unreliable third-party mirror does not silently break the pinned Go toolchain download. The normal binary bootstrap does not invoke Go. For a private mirror used by the developer source-build path, set `CDIN_GOPROXY` explicitly.
 

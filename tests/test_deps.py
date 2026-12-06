@@ -2,12 +2,34 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path, PureWindowsPath
+from unittest.mock import patch
 
 from scripts.deps import (
     SDKBootstrapError,
+    _windows_path,
     release_asset_download_url,
     verify_locked_asset_identity,
 )
+
+
+class WindowsPowerShellPathTests(unittest.TestCase):
+    def test_native_windows_paths_do_not_require_cygpath(self) -> None:
+        path = PureWindowsPath(r"D:\CODE\cdin\.deps\sdk\install.ps1")
+        with (
+            patch("scripts.deps.os.name", "nt"),
+            patch("scripts.deps.shutil.which", return_value=None),
+        ):
+            self.assertEqual(_windows_path(path), str(path))
+
+    def test_posix_paths_still_require_cygpath(self) -> None:
+        path = Path("/mnt/d/code/cdin/.deps/sdk/install.ps1")
+        with (
+            patch("scripts.deps.os.name", "posix"),
+            patch("scripts.deps.shutil.which", return_value=None),
+        ):
+            with self.assertRaisesRegex(SDKBootstrapError, "cygpath is required"):
+                _windows_path(path)
 
 
 class PublicKernelReleaseURLTests(unittest.TestCase):
