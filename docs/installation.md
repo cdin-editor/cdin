@@ -18,7 +18,7 @@ make stack-dev
 
 This is the explicit hybrid developer path: Registry is built from its pinned source revision, and Runtime/Frontend source delivery is enabled only for development/CI. Component sources are checked out under `.deps/src/`; build trees and installed dependencies are placed under `.deps/`.
 
-The normal consumer command is `make install`. It is artifact-only. Current `main` uses the digest-pinned static Product Catalog and immutable Registry 1.0.1, Kernel 1.2.3, Runtime 1.0.0, Backend 1.2.2, Frontend 1.2.2 and GUI-only SDL3 SDK 3.4.16. [CDIN issue #157](https://github.com/cdin-editor/cdin/issues/157) tracks the Catalog update to the published Runtime 1.1.0 module metadata asset and updates the Catalog digest in `deps.lock`; that exact-head branch has not yet passed Product Acceptance. The prior clean install matrix [47574944471](https://github.com/cdin-editor/cdin/actions/runs/47574944471) passed 10/10. The new warm/offline re-install added by PR #155 has not yet been verified on the merged commit: run [47631046945](https://github.com/cdin-editor/cdin/actions/runs/47631046945) failed before creating any jobs. Do not treat the earlier clean-install matrix as proof of warm/offline acceptance or full interactive editor readiness.
+The normal consumer command is `make install`. It is artifact-only. Merged `main` currently uses the digest-pinned static Product Catalog and immutable Registry 1.0.1, Kernel 1.2.3, Runtime 1.0.0, Backend 1.2.2, Frontend 1.2.2 and GUI-only SDL3 SDK 3.4.16. Beta candidate [PR #162](https://github.com/cdin-editor/cdin/pull/162) updates the Catalog and lock digest to the published Runtime 1.1.0 module metadata. The candidate product version is `0.3.0-beta.1` (CMake base `0.3.0`). Product Acceptance [run 47637716758](https://github.com/cdin-editor/cdin/actions/runs/47637716758) has created all ten target/profile jobs, but they were queued at the last inspection; this is not an install pass. Warm/offline reinstall, clean no-Go/no-Git bootstrap and WSL-specific acceptance remain separate gates under CDIN #158.
 
 The installed executable is:
 
@@ -111,3 +111,8 @@ The following are not currently available as verified product deliverables:
 - a versioned product release workflow connected to the verified ten target/profile archives, immutable Registry Manifest, checksums and release provenance.
 
 Do not distribute the current `--check` executable or experimental TUI as a completed interactive editor. Track the remaining work in [Integration status](development/integration-status.md) and [issue #111](https://github.com/cdin-editor/cdin/issues/111).
+
+
+## Beta candidate status
+
+The intended next installable prerelease is `v0.3.0-beta.1`; it has not been published. The existing `v0.3.0-alpha.1` is source-only and is not an application installer. Do not install or advertise the Beta until [PR #162](https://github.com/cdin-editor/cdin/pull/162) passes exact-head Native CI, SDL3 and the full ten-job Product Acceptance, and [CDIN #161](https://github.com/cdin-editor/cdin/issues/161)/[Pipeline #41](https://github.com/m-mdy-m/pipeline/issues/41) provide a verified immutable product publisher. Lua 5.4 is still an external host dependency for the current installed distribution and must be listed as a prerequisite.

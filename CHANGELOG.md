@@ -12,6 +12,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Pin the CDIN-owned static Product Catalog to the published Runtime v1.1.0 module metadata asset and refresh the Catalog SHA-256 in `deps.lock`. Runtime package version 1.1.0 remains compatible with Runtime Host API and Extension Contract 1.0.0; the new `view.split` command remains gated on downstream CDIN product acceptance.
+- Prepare full product SemVer transport for the next installable candidate `0.3.0-beta.1`: CMake base `0.3.0`, with the full prerelease value carried into the CLI, installed archive name and distribution manifest. The Beta tag/Release remains gated on exact-head product acceptance and immutable artifact promotion.
 
 
 ### Fixed

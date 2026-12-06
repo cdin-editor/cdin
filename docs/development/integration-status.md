@@ -1,6 +1,32 @@
-# Current integration status — 2026-12-06 (Runtime v1.1.0 published; CDIN pin candidate open)
+# Current integration status — 2026-12-06 (Beta candidate PR #162; Runtime v1.1.0 published)
 
 **Product state: DEVELOPMENT — NOT PRODUCT READY.** The artifact-first dependency stack is now merged and the ten-way installed-product matrix is green. This does not make the interactive editor or the CDIN 1.0.0 Stable release ready.
+
+
+## Installable Beta candidate — `v0.3.0-beta.1`
+
+**Current disposition: NOT READY TO PUBLISH.** The intended next release is `v0.3.0-beta.1`. The existing `v0.3.0-alpha.1` is a source-only architectural snapshot and remains immutable. CDIN `main` is still version `0.2.0` and Runtime 1.0.0; [PR #162](https://github.com/cdin-editor/cdin/pull/162) proposes the CMake base version `0.3.0`, full product SemVer `0.3.0-beta.1`, and immutable Runtime 1.1.0 Catalog pin.
+
+| Gate | Exact current evidence | Status |
+| --- | --- | --- |
+| Runtime 1.1.0 | Published immutable [Release](https://github.com/cdin-editor/runtime/releases/tag/v1.1.0); exact tag commit `d000ede41f67af0d4cd01863ed84c3b467a2144e` | <badge color="success">Published</badge> |
+| Runtime Catalog/lock consumption | [CDIN PR #162](https://github.com/cdin-editor/cdin/pull/162), current head `9def22bdafaf5e2505dc16517c03446f895fa432` at last evidence refresh | <badge color="warning">Open</badge> |
+| Product Acceptance | [PR run 47637716758](https://github.com/cdin-editor/cdin/actions/runs/47637716758): ten Installed product jobs created; all queued at last inspection | <badge color="warning">Not yet passed</badge> |
+| Native CI | [PR run 47637716632](https://github.com/cdin-editor/cdin/actions/runs/47637716632): eleven jobs created; queued | <badge color="warning">Not yet passed</badge> |
+| SDL3 SDK | [PR run 47637716802](https://github.com/cdin-editor/cdin/actions/runs/47637716802): five target jobs created; queued | <badge color="warning">Not yet passed</badge> |
+| Warm/offline, no-Go/no-Git, WSL | Tracked in [CDIN #158](https://github.com/cdin-editor/cdin/issues/158) | <badge color="warning">Open</badge> |
+| Installable immutable Beta publisher | [CDIN #161](https://github.com/cdin-editor/cdin/issues/161), depends on [Pipeline #41](https://github.com/m-mdy-m/pipeline/issues/41) | <badge color="warning">Not implemented</badge> |
+
+The zero-job workflow-validation issue was traced to duplicate uppercase/lowercase proxy environment aliases in Offline job steps. Product Acceptance now uses uppercase-only proxy keys and unique per-run concurrency; its exact-head PR workflow creates all ten jobs. Job creation is not acceptance: wait for all ten jobs to finish and verify their archive/checksum/Manifest outputs before changing this status.
+
+CDIN Beta publication remains blocked until:
+- all ten Product Acceptance jobs pass on one exact PR head, including the second complete Offline `make install`;
+- Native CI and all five SDL3 SDK checks pass on the same head;
+- the extracted executable reports `cdin 0.3.0-beta.1` and `--check` succeeds outside the source checkout;
+- warm/no-Go/no-Git/WSL and clean-machine prerequisites are documented and verified;
+- Pipeline #41 provides immutable artifact promotion with checksum/Manifest/provenance validation.
+
+Do not create the `v0.3.0-beta.1` tag or Release from a source ZIP, partial matrix or queued run. Stable remains separately NO-GO under CDIN #111.
 
 ## Merged artifact-first consumer
 
@@ -55,7 +81,7 @@ The ownership split remains:
 
 ## Stable release decision
 
-**NO-GO for CDIN 1.0.0 Stable.** Runtime v1.1.0 is published and a Catalog/lock update is under implementation in CDIN issue #157; it has not yet been consumed by main or passed exact-head Product Acceptance. The warm/offline acceptance in PR #155 did not execute post-merge (run #47631046945 created zero jobs). Do not publish CDIN Stable until #111, #118, #121, #122, Registry #71 and Frontend #15 have their required evidence. A narrower Alpha gate is tracked separately in CDIN issue [#156](https://github.com/cdin-editor/cdin/issues/156).
+**NO-GO for CDIN 1.0.0 Stable.** Runtime v1.1.0 is published and a Catalog/lock update is under implementation in CDIN issue #157; it has not yet been consumed by main or passed exact-head Product Acceptance. The warm/offline acceptance in PR #155 did not execute post-merge (run #47631046945 created zero jobs). Do not publish CDIN Stable until #111, #118, #121, #122, Registry #71 and Frontend #15 have their required evidence. The installable Beta candidate is tracked separately in CDIN issue [#156](https://github.com/cdin-editor/cdin/issues/156).
 
 ---
 
