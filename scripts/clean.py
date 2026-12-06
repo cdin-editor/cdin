@@ -29,7 +29,7 @@ def remove(path: Path, *, root: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--build-dir", default=str(build_root() / "standalone"))
+    parser.add_argument("--build-dir", default=str(build_root()))
     args = parser.parse_args()
     root = work_root()
     build_dir = Path(args.build_dir)
