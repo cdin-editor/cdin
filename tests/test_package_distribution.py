@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import sys
+import tarfile
 import tempfile
 import tomllib
 import unittest
@@ -202,7 +203,16 @@ class InstalledDistributionTests(unittest.TestCase):
         archive = Path(result["archive"])
         manifest = json.loads(Path(result["manifest"]).read_text(encoding="utf-8"))
         self.assertTrue(archive.name.startswith("cdin-0.3.0-beta.1-"))
-        self.assertEqual(manifest["product_version"], "0.3.0-beta.1")
+        self.assertEqual(manifest["version"], "0.3.0-beta.1")
+        with tarfile.open(archive, "r:gz") as bundle:
+            info_name = next(
+                name for name in bundle.getnames()
+                if name.endswith("/BUILD-INFO.json")
+            )
+            info_stream = bundle.extractfile(info_name)
+            self.assertIsNotNone(info_stream)
+            build_info = json.loads(info_stream.read().decode("utf-8"))
+        self.assertEqual(build_info["product_version"], "0.3.0-beta.1")
 
     def test_rejects_invalid_beta_semver_override(self) -> None:
         with patch.dict(os.environ, {"CDIN_PRODUCT_VERSION": "0.3.0-beta.01"}):
