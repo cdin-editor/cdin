@@ -3,7 +3,7 @@ project(cdin VERSION 0.3.0 LANGUAGES C)
 
 # CMake's project VERSION is the numeric compatibility baseline. The full
 # product SemVer may additionally carry a prerelease/build identifier.
-set(CDIN_PRODUCT_VERSION "\${PROJECT_VERSION}" CACHE STRING
+set(CDIN_PRODUCT_VERSION "${PROJECT_VERSION}" CACHE STRING
     "Full CDIN product SemVer, including an optional prerelease identifier")
 if(NOT CDIN_PRODUCT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$")
     message(FATAL_ERROR "CDIN_PRODUCT_VERSION must be a semantic version such as 0.3.0 or 0.3.0-beta.1")
