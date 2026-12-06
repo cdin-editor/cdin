@@ -89,7 +89,7 @@ class ProductVersionTests(unittest.TestCase):
                     text=True,
                     check=False,
                 )
-                output = f"{result.stdout}\\n{result.stderr}"
+                output = f"{result.stdout}\n{result.stderr}"
                 self.assertNotEqual(result.returncode, 0, output)
                 self.assertIn("CDIN_PRODUCT_VERSION", output)
                 if version == "0.3.0-beta.01":
