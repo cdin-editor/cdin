@@ -2206,10 +2206,10 @@ static void cdin_tui_log_control_input(
             if (written < 0 || (size_t)written >= sizeof(encoded) - used) break;
             used += (size_t)written;
         }
-        encoded[used] = '\\0';
+        encoded[used] = '\0';
         MMLLOG_INFO(context->log->logger,
                     "ConPTY input control sequence bytes=%s",
-                    encoded[0] != '\\0' ? encoded : "(truncated)");
+                    encoded[0] != '\0' ? encoded : "(truncated)");
         index = end > index ? end : index + 1u;
     }
 }
