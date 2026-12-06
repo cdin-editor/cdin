@@ -16,16 +16,18 @@ import tomllib
 from pathlib import Path
 
 try:
+    from .build_paths import build_root, deps_root
     from .registry_artifact import acquire_registry_artifact
 except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import build_root, deps_root
     from registry_artifact import acquire_registry_artifact
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / "deps.lock"
-REGISTRY_SOURCE = ROOT / ".deps" / "tools" / "registry"
+REGISTRY_SOURCE = deps_root() / "tools" / "registry"
 REGISTRY_CATALOG = ROOT / "registry" / "catalog-index.json"
-REGISTRY_BUILD = ROOT / "build" / "tools"
-WORKSPACE_ROOT = ROOT / ".deps"
+REGISTRY_BUILD = build_root() / "tools"
+WORKSPACE_ROOT = deps_root()
 # Keep Registry's private metadata/API cache separate from the executable
 # distribution cache: Registry secures its cache tree recursively.
 REGISTRY_CACHE = WORKSPACE_ROOT / "cache" / "registry"
@@ -552,7 +554,7 @@ def prepare(
 
         # Materialize only source-delivered components in the source build area.
         # Backend's verified package remains in the Registry workspace.
-        source_root = ROOT / ".deps" / "src"
+        source_root = deps_root() / "src"
         source_root.mkdir(parents=True, exist_ok=True)
         for component in json.loads(original.decode("utf-8"))["components"]:
             component_id = component["component_id"]
