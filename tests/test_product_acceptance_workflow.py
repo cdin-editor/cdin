@@ -37,9 +37,9 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
 
     def test_matrix_shell_is_selected_per_step_not_from_defaults(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
-        self.assertNotIn("defaults:\\n      run:\\n        shell: ${{ matrix.shell }}", content)
+        self.assertNotIn("defaults:\n      run:\n        shell: ${{ matrix.shell }}", content)
         self.assertEqual(
-            content.count("        shell: ${{ matrix.shell }}\\n        run:"),
+            content.count("        shell: ${{ matrix.shell }}\n        run:"),
             13,
         )
 
