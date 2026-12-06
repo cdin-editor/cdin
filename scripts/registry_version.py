@@ -23,7 +23,7 @@ def main() -> int:
                         default=os.environ.get("CDIN_FRONTEND_VARIANT", "tui"))
     args = parser.parse_args()
     manifest = (
-        deps_root() / f"registry-workspace-{args.profile}" / "registry-manifest.json"
+        deps_root(ROOT) / f"registry-workspace-{args.profile}" / "registry-manifest.json"
     )
     if not manifest.is_file():
         raise SystemExit(f"Registry manifest not found: {manifest}; run make registry")
