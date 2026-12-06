@@ -180,7 +180,7 @@ class CDINProductCatalogTests(unittest.TestCase):
             ("frontend", "tui", "1.2.2"),
             ("frontend", "gui-sdl", "1.2.2"),
             ("kernel", "default", "1.2.3"),
-            ("runtime", "default", "1.0.0"),
+            ("runtime", "default", "1.1.0"),
         })
         for entry in document["entries"]:
             self.assertRegex(entry["metadata_sha256"], r"^[0-9a-f]{64}$")
