@@ -146,8 +146,8 @@ class NativeProductMatrixTests(unittest.TestCase):
         self.assertIn('registry_replay_command(', registry)
         self.assertIn('offline=offline', registry)
         # Cache roots must survive between the cold and warm/offline passes.
-        self.assertIn('".deps" / "cache" / "registry"', registry)
-        self.assertIn('".deps" / "cache" / "registry-metadata"', registry)
+        self.assertIn('REGISTRY_CACHE = WORKSPACE_ROOT / "cache" / "registry"', registry)
+        self.assertIn('REGISTRY_METADATA_CACHE = WORKSPACE_ROOT / "cache" / "registry-metadata"', registry)
 
     def test_matrix_artifacts_are_unique_per_target_and_profile(self) -> None:
         for artifact in (
