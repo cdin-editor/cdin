@@ -1,5 +1,7 @@
 .PHONY: help deps registry registry-gui registry-dev registry-gui-dev stack stack-gui stack-dev stack-gui-dev configure build install test check integration clean package
-BUILD_DIR ?= build
+WORK_ROOT ?= $(if $(strip $(CDIN_WORK_ROOT)),$(CDIN_WORK_ROOT),.)
+BUILD_DIR ?= $(WORK_ROOT)/build/standalone
+export CDIN_WORK_ROOT
 # Native Windows shells may not expose the OS variable to GNU Make consistently.
 # ComSpec is a second reliable signal; keep python3 for Unix environments.
 ifeq ($(OS),Windows_NT)
@@ -9,11 +11,11 @@ PYTHON ?= python
 else
 PYTHON ?= python3
 endif
-PREFIX ?= $(CURDIR)/.deps/install
+PREFIX ?= $(WORK_ROOT)/.deps/install
 CDIN_FRONTEND_VARIANT ?= tui
 
 help:
-	@echo "make deps         install/verify the pinned Kernel 1.2.1 + logger 0.1.0 SDK"
+	@echo "make deps         install/verify the pinned Kernel 1.2.3 + logger 0.1.0 SDK"
 	@echo "make registry     acquire the pinned Registry release and resolve the product"
 	@echo "make registry-gui acquire the pinned Registry release for the GUI-SDL profile"
 	@echo "make registry-dev build Registry from source (developer-only)"
@@ -22,8 +24,8 @@ help:
 	@echo "make stack-gui    use pinned Registry binary for GUI-SDL + TUI"
 	@echo "make stack-dev    hybrid developer stack (Registry + missing components from source)"
 	@echo "make stack-gui-dev hybrid GUI-SDL developer stack (Registry + source components + SDL3)"
-	@echo "make configure    configure CDIN after its components are installed"
-	@echo "make build        build cdin (requires installed components)"
+	@echo "make configure    configure CDIN after a complete stack has been staged"
+	@echo "make build        resolve, stage, build, test and install the selected product profile"
 	@echo "make install      build, test and install the complete selected profile"
 	@echo "make test         run full-stack integration and lifecycle E2E tests"
 	@echo "make check        run Pipeline checks and architecture boundaries"
@@ -57,11 +59,10 @@ stack-dev: registry-dev
 stack-gui-dev: registry-gui-dev
 	$(PYTHON) scripts/build_stack.py --profile gui-sdl --registry-source-build --build-sdl3-from-source
 
-configure: deps registry
-	$(PYTHON) scripts/configure.py --build-dir "$(BUILD_DIR)" --profile "$(CDIN_FRONTEND_VARIANT)"
+configure:
+	$(PYTHON) scripts/configure.py --build-dir "$(BUILD_DIR)" --prefix "$(PREFIX)" --profile "$(CDIN_FRONTEND_VARIANT)"
 
-build: configure
-	cmake --build "$(BUILD_DIR)" --parallel
+build: stack
 
 # build_stack.py owns the full ordered component build, tests, CDIN build and
 # installation. Make the common install entry point perform that complete
