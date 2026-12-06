@@ -2106,6 +2106,15 @@ static int cdin_tui_dispatch_input(cdin_tui_context *context,
 {
     cdin_frontend_protocol_status status;
     if (context == NULL || event == NULL) return -1;
+#ifdef _WIN32
+    if (event->kind == CDIN_FRONTEND_INPUT_KEY &&
+        (event->modifiers & CDIN_FRONTEND_MOD_CTRL) != 0u &&
+        (strcmp(event->key, "s") == 0 || strcmp(event->key, "q") == 0)) {
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY control key decoded: key=%s modifiers=0x%08lx",
+            event->key, (unsigned long)event->modifiers);
+    }
+#endif
     if (event->kind == CDIN_FRONTEND_INPUT_KEY &&
         (event->modifiers & CDIN_FRONTEND_MOD_CTRL) != 0u &&
         (strcmp(event->key, "c") == 0 || strcmp(event->key, "q") == 0)) {
@@ -2113,6 +2122,15 @@ static int cdin_tui_dispatch_input(cdin_tui_context *context,
         return 0;
     }
     status = cdin_frontend_tui_send_input(&context->session, event);
+#ifdef _WIN32
+    if (event->kind == CDIN_FRONTEND_INPUT_KEY &&
+        (event->modifiers & CDIN_FRONTEND_MOD_CTRL) != 0u &&
+        strcmp(event->key, "s") == 0) {
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY Ctrl+S Protocol send result: %s",
+            cdin_frontend_protocol_status_name(status));
+    }
+#endif
     if (status != CDIN_FRONTEND_PROTOCOL_OK) {
         MMLLOG_ERROR(context->log->logger, "TUI input forwarding failed: %s",
                      cdin_frontend_protocol_status_name(status));
@@ -2214,6 +2232,18 @@ static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
 #endif
         return CDIN_FRONTEND_TUI_IO_FAILURE;
     }
+#ifdef _WIN32
+    {
+        size_t index;
+        for (index = 0u; index < (size_t)amount; index++) {
+            if (bytes[index] == 0x13u || bytes[index] == 0x11u) {
+                MMLLOG_INFO(context->log->logger,
+                    "ConPTY control byte received: value=0x%02x batch_bytes=%llu",
+                    (unsigned int)bytes[index], (unsigned long long)amount);
+            }
+        }
+    }
+#endif
     if (cdin_frontend_input_parser_feed(&context->parser, bytes, (size_t)amount) ==
         CDIN_FRONTEND_INPUT_PARSER_LIMIT_EXCEEDED) {
         cdin_frontend_input_parser_init(&context->parser);
