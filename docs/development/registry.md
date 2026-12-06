@@ -4,15 +4,35 @@ CDIN uses Registry as an independent build-time dependency resolver and artifact
 
 The normative boundary is defined by the [Spec Registry contracts](https://github.com/cdin-editor/spec/blob/main/docs/architecture/registry-contracts.md), [ADR-0025 — Immutable Target Artifact Delivery](https://github.com/cdin-editor/spec/blob/main/docs/adr/ADR-0025-immutable-target-artifact-delivery.md), [ADR-0028 — GitHub Release Metadata Discovery](https://github.com/cdin-editor/spec/blob/main/docs/adr/ADR-0028-github-release-metadata-discovery.md), and the [module ownership boundaries](https://github.com/cdin-editor/spec/blob/main/docs/architecture/module-boundaries.md).
 
-## Current artifact-first and static product Catalog status — 2026-11-16
+## Current artifact-first and static product Catalog status — 2026-12-06
 
-Use the [dependency and delivery matrix](dependency-matrix.md) for the exact candidate versions, immutable source identities, metadata assets, target packages and acceptance state. This section supersedes the older dated implementation notes below wherever they describe previous package pins or a Registry executable that had not yet been published.
+The artifact-first integration is merged into CDIN `main` via [PR #149](https://github.com/cdin-editor/cdin/pull/149) at commit `62efb87caeeba4da09c2e821107915b78909c505`. The current Product Definitions and `deps.lock` select immutable, digest-verified component artifacts; the normal consumer does not clone component source repositories or build Registry/component source.
 
-- Kernel/logger SDK 1.2.3, Runtime 1.0.0, Backend 1.2.2, Frontend Core/TUI/GUI-SDL 1.2.2 and SDL3 SDK 3.4.16 have published immutable package identities. Their publication does not by itself complete CDIN product acceptance.
-- Registry stable `v1.0.1` is published with five executables, a same-tag generic Catalog and descriptor. It includes the Manifest schema-floor fix and authenticated cross-repository Release discovery. The earlier immutable `v1.0.0` binary remains unchanged and is not used by this consumer.
-- CDIN product resolution uses its own static `entries` Catalog at `registry/catalog-index.json`, SHA-256 pinned by `tooling.cdin_catalog` in `deps.lock`. All six component metadata assets are bound to exact public Release URLs and digests; the CDIN consumer does not run Registry `release_sources` discovery.
-- CDIN PR #149 is the active artifact-first candidate. It is not merged and its ten target/profile Product Acceptance jobs must pass on the exact PR head before #121/#122/#124 can be closed.
-- Product integration remains incomplete independently of packaging: live IME/PaneTree E2E, production Unicode shaping and bidirectional text (including Persian/Arabic), real TUI/GUI editing, lifecycle/recovery, performance/soak, security and installed distribution gates remain under CDIN #111/#118.
+### Current immutable inputs
+
+- Kernel/logger SDK 1.2.3 / logger C API 0.1.0.
+- Runtime module package 1.0.0.
+- Backend 1.2.2 native development packages.
+- Frontend Core/TUI/GUI-SDL 1.2.2 packages.
+- Registry 1.0.1 executable bundle with five target binaries, generic same-tag Catalog, descriptor and checksums.
+- SDL3 SDK 3.4.16 with five target-native SDK archives; GUI-SDL only.
+
+CDIN separately owns the static `entries` Catalog at `registry/catalog-index.json`, pinned by `tooling.cdin_catalog` in `deps.lock`. It binds six selected component/variant metadata URLs to exact SHA-256 values. CDIN does not copy the Registry checkout's generic bundle Catalog into product resolution and does not use `release_sources` discovery for these pinned product versions.
+
+### Exact product evidence
+
+- CDIN Native CI [run 47574944523](https://github.com/cdin-editor/cdin/actions/runs/47574944523): 11/11 jobs passed, including ASan/UBSan/leak.
+- CDIN Installed Product Acceptance [run 47574944471](https://github.com/cdin-editor/cdin/actions/runs/47574944471): 10/10 target/profile jobs passed.
+- CDIN SDL3 SDK matrix [run 47574944494](https://github.com/cdin-editor/cdin/actions/runs/47574944494): 5/5 target jobs passed.
+
+The product matrix proves the selected artifacts are downloaded/verified, staged, configured/linked and used by installed product checks for both profiles. TUI does not acquire SDL3. The matrix does not complete the entire Registry 1.x product issue or CDIN Stable gates.
+
+### Issue disposition
+
+- CDIN #121 and #122 remain open for complete warm/offline make-install acceptance, WSL/no-Go and other clean-consumer details.
+- Registry #58's old development Release-consumer milestone is superseded by Registry v1.0.1 and is closed.
+- Registry #71 remains open for its independent CLI compatibility/document-schema, transactional Workspace, cancellation, cache concurrency/GC/offline, Manifest verification/replay and documentation acceptance.
+- CDIN #111/#118 remain product-level gates; Registry package acceptance does not imply live editor readiness.
 
 ### Immutable CDIN product Catalog
 
@@ -122,7 +142,7 @@ make stack-dev
 make check
 ```
 
-On current CDIN `main`, `make registry` continues to use its existing immutable pin. CDIN PR #149 now carries the updated artifact-first candidate and pins the published Registry `v1.0.1` Release at tag commit `ed7c8fbe5513b6b0d6eb76d31191c696b98f8d27`, including the descriptor digest and byte size. The Release contains the five target executables, same-tag generic Catalog and checksums. CDIN separately pins its product Catalog in `deps.lock`; PR #149 remains unmerged until exact-head consumer CI verifies the published bytes, static metadata hashes, cache behavior and Manifest replay on every supported target.
+On current CDIN `main`, `make registry` uses the Registry v1.0.1 executable bundle and CDIN's separately pinned static Product Catalog. PR #149 merged this consumer path and the exact installed-product matrix passed 10/10. The full offline/warm-cache make-install and WSL/no-Go acceptance details remain tracked by CDIN #121/#122.
 
 For a GUI-SDL source-development stack, use `make registry-gui-dev` and the explicit SDL3 developer-source opt-in provided by the GUI stack target. Ordinary GUI-SDL consumer installation must use the pinned prebuilt SDK and must not build SDL3 from source.
 
