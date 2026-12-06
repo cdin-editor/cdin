@@ -16,19 +16,21 @@ import tomllib
 from pathlib import Path
 
 try:
+    from .build_paths import build_root, deps_root
     from .package_sdl3_sdk import safe_extract as safe_extract_sdl3_source
     from .sdl3_artifact import install_sdl3_sdk
 except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import build_root, deps_root
     from package_sdl3_sdk import safe_extract as safe_extract_sdl3_source
     from sdl3_artifact import install_sdl3_sdk
 
 ROOT = Path(__file__).resolve().parents[1]
-DEPS = ROOT / ".deps" / "src"
+DEPS = deps_root() / "src"
 PROFILE = "tui"
-WORKSPACE = ROOT / ".deps" / "registry-workspace-tui"
-PREFIX = ROOT / ".deps" / "install"
-SDK_PREFIX = ROOT / ".deps" / "sdk"
-BUILD = ROOT / "build" / "stack"
+WORKSPACE = deps_root() / "registry-workspace-tui"
+PREFIX = deps_root() / "install"
+SDK_PREFIX = deps_root() / "sdk"
+BUILD = build_root() / "stack"
 LOCK = ROOT / "deps.lock"
 
 
@@ -441,7 +443,7 @@ def install_sdl3(env: dict[str, str]) -> None:
     lock = tomllib.loads(LOCK.read_text(encoding="utf-8"))
     spec = lock["tooling"]["sdl3"]
     version = spec["version"]
-    archive = ROOT / ".deps" / "archives" / f"SDL3-{version}.tar.gz"
+    archive = deps_root() / "archives" / f"SDL3-{version}.tar.gz"
     source_root = DEPS / "sdl3"
     archive.parent.mkdir(parents=True, exist_ok=True)
     source_root.parent.mkdir(parents=True, exist_ok=True)
@@ -627,10 +629,10 @@ def main() -> int:
         return 2
     if args.profile == "gui-sdl":
         PROFILE = "gui-sdl"
-        WORKSPACE = ROOT / ".deps" / "registry-workspace-gui-sdl"
+        WORKSPACE = deps_root() / "registry-workspace-gui-sdl"
     else:
         PROFILE = "tui"
-        WORKSPACE = ROOT / ".deps" / "registry-workspace-tui"
+        WORKSPACE = deps_root() / "registry-workspace-tui"
 
     for tool in ("cmake", "make", "pkg-config"):
         if shutil.which(tool) is None:
