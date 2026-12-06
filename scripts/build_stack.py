@@ -43,7 +43,9 @@ def product_version_cmake_option(env: dict[str, str]) -> list[str]:
     """Pass the full release tag version to CDIN, without a leading Git tag v."""
     value = env.get("CDIN_PRODUCT_VERSION", "").strip()
     if not value:
-        return []
+        # A reused CMake build directory may still cache a previous prerelease.
+        # Remove that override so CMake falls back to project(VERSION) again.
+        return ["-UCDIN_PRODUCT_VERSION"]
     if value.startswith("v"):
         value = value[1:]
     match = PRODUCT_SEMVER.fullmatch(value)
