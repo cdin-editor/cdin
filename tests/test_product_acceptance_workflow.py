@@ -33,7 +33,7 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
 
     def test_release_candidate_version_is_selected_for_prs_only(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("  push:\\n    branches: [main]", content)
+        self.assertIn("  push:\n    branches: [main]", content)
         self.assertIn("  workflow_dispatch:", content)
         self.assertIn("      product_version:", content)
         self.assertIn("REQUESTED_PRODUCT_VERSION: ${{ inputs.product_version }}", content)
@@ -50,8 +50,8 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
     def test_product_matrix_uses_the_native_windows_toolchain_shell(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
         native_shell = "        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}"
-        self.assertNotIn("    defaults:\\n      run:\\n        shell: bash", content)
-        self.assertEqual(content.count(native_shell), content.count("\\n        run:"))
+        self.assertNotIn("    defaults:\n      run:\n        shell: bash", content)
+        self.assertEqual(content.count(native_shell), content.count("\n        run:"))
         self.assertEqual(content.count("profile: tui"), 5)
         self.assertEqual(content.count("profile: gui-sdl"), 5)
         self.assertIn("MSYSTEM", content)
