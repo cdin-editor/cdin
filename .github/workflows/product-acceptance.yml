@@ -20,7 +20,7 @@ on:
       - "tests/test_deps.py"
   push:
     # Keep release branches eligible for exact-head installed-product acceptance.
-    branches: [main, "release/**"]
+    branches: [main, "release/*"]
   workflow_dispatch:
 
 permissions:
