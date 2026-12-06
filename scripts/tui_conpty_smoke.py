@@ -9,6 +9,7 @@ import importlib
 wintypes = importlib.import_module("ctypes.wintypes")
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -408,6 +409,50 @@ def make_environment(runtime_root: Path) -> dict[str, str]:
     return environment
 
 
+def scratch_file_candidate_from_output(output: bytes, working: Path) -> Path:
+    """Resolve the one constrained scratch filename before the first save."""
+    matches = set(SCRATCH_RE.findall(output))
+    if len(matches) != 1:
+        raise AssertionError("expected one unique scratch title before save")
+    numbers = tuple(int(field) for field in next(iter(matches)))
+    if len(numbers) != 3 or any(value < 0 or value > 2147483647 for value in numbers):
+        raise AssertionError("scratch title contains out-of-range numeric fields")
+    root = working.resolve(strict=True)
+    candidate = root / (
+        f"cdin-untitled-{numbers[0]}-{numbers[1]}-{numbers[2]}.cdin"
+    )
+    if candidate.is_symlink():
+        raise AssertionError("scratch document path is a symlink")
+    if candidate.exists() and not candidate.is_file():
+        raise AssertionError("scratch document path is not a regular file")
+    return candidate
+
+
+def wait_for_file_bytes(path: Path, expected: bytes, timeout: float) -> None:
+    """Wait for Ctrl+S to persist the exact document bytes before sending quit."""
+    deadline = time.monotonic() + timeout
+    last_size: int | None = None
+    while time.monotonic() < deadline:
+        try:
+            information = path.lstat()
+        except FileNotFoundError:
+            time.sleep(0.02)
+            continue
+        if not stat.S_ISREG(information.st_mode):
+            raise AssertionError("saved scratch document is not a regular file")
+        if path.is_symlink():
+            raise AssertionError("saved scratch document became a symlink")
+        actual = path.read_bytes()
+        last_size = len(actual)
+        if actual == expected:
+            return
+        time.sleep(0.02)
+    raise TimeoutError(
+        "Ctrl+S did not persist the exact ConPTY payload before timeout; "
+        f"expected_bytes={len(expected)} actual_bytes={last_size}"
+    )
+
+
 def run_editor(executable: Path, runtime_root: Path, working: Path) -> None:
     extension_root = working / "extensions"
     extension_dir = extension_root / "smoke"
@@ -448,8 +493,31 @@ def run_editor(executable: Path, runtime_root: Path, working: Path) -> None:
                 f"TUI redraw after input burst {burst + 1}",
             )
         expected_payload = PAYLOAD * BURST_COUNT
-        session.write(b"\x13\x11")  # Ctrl+S followed by Ctrl+Q.
-        code = session.wait_exit(12.0)
+        scratch_candidate = scratch_file_candidate_from_output(session.output, working)
+
+        # Keep the save and quit controls in separate ConPTY input writes.
+        # The file check proves Ctrl+S was processed before Ctrl+Q is sent,
+        # rather than treating a fast control-byte burst as one opaque action.
+        session.write(b"\\x13")  # Ctrl+S.
+        wait_for_file_bytes(scratch_candidate, expected_payload, 8.0)
+
+        session.write(b"\\x11")  # Ctrl+Q.
+        try:
+            code = session.wait_exit(12.0)
+        except TimeoutError as error:
+            try:
+                actual = scratch_candidate.read_bytes()
+                saved_exactly = actual == expected_payload
+                actual_size = len(actual)
+            except OSError:
+                saved_exactly = False
+                actual_size = None
+            output_tail = bytes(session.output[-256:])
+            raise TimeoutError(
+                "Ctrl+Q did not terminate the ConPTY TUI after Ctrl+S saved; "
+                f"saved_exactly={saved_exactly} actual_bytes={actual_size} "
+                f"output_tail={output_tail!r}"
+            ) from error
         if code != 0:
             raise RuntimeError(
                 f"CDIN TUI exited with {code}; output={bytes(session.output)!r}"
