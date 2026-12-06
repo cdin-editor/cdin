@@ -62,11 +62,17 @@ class ImmutableProductReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("release-token: ${{ secrets.CDIN_RELEASE_TOKEN }}", self.workflow)
         self.assertIn("attest-release: true", self.workflow)
 
-    def test_product_acceptance_exposes_a_full_version_input_for_main_dispatch(self) -> None:
+    def test_product_acceptance_exposes_a_validated_full_version_input_for_main_dispatch(self) -> None:
         self.assertIn("  workflow_dispatch:", self.product_acceptance)
         self.assertIn("      product_version:", self.product_acceptance)
         self.assertIn('default: ""', self.product_acceptance)
-        self.assertIn("CDIN_PRODUCT_VERSION=${REQUESTED_PRODUCT_VERSION#v}", self.product_acceptance)
+        self.assertIn('version="${REQUESTED_PRODUCT_VERSION#v}"', self.product_acceptance)
+        self.assertIn("semver_regex=", self.product_acceptance)
+        validation = self.product_acceptance.index('if [[ ! "$version" =~ $semver_regex ]]')
+        export = self.product_acceptance.index("printf 'CDIN_PRODUCT_VERSION=%s\\n' \"$version\" >> \"$GITHUB_ENV\"")
+        self.assertLess(validation, export)
+        self.assertIn('"$identifier" == 0*', self.product_acceptance)
+        self.assertNotIn('echo "CDIN_PRODUCT_VERSION=${REQUESTED_PRODUCT_VERSION#v}"', self.product_acceptance)
 
 
 if __name__ == "__main__":
