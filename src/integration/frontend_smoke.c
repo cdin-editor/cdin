@@ -1799,6 +1799,8 @@ static int cdin_tui_wait(void *opaque, uint32_t requested_events,
     uint32_t ready = 0u;
     DWORD base_timeout = INFINITE;
     HANDLE input;
+    static unsigned int conpty_wait_trace_count = 0u;
+    static int conpty_wait_armed_trace_written = 0;
     if (context == NULL || out_ready_events == NULL ||
         (requested_events & CDIN_FRONTEND_TUI_EVENT_ALL) != CDIN_FRONTEND_TUI_EVENT_ALL ||
         context->wake_event == NULL || context->resize_timer == NULL) return -1;
@@ -1829,6 +1831,24 @@ static int cdin_tui_wait(void *opaque, uint32_t requested_events,
     handles[1] = context->wake_event;
     handles[2] = context->resize_timer;
 
+#ifdef _WIN32
+    if (!conpty_wait_armed_trace_written) {
+        DWORD mode = 0u;
+        DWORD pending = 0u;
+        BOOL mode_ok = GetConsoleMode(input, &mode);
+        DWORD mode_error = mode_ok ? ERROR_SUCCESS : GetLastError();
+        BOOL pending_ok = GetNumberOfConsoleInputEvents(input, &pending);
+        DWORD pending_error = pending_ok ? ERROR_SUCCESS : GetLastError();
+        DWORD input_type = GetFileType(input);
+        MMLLOG_INFO(context->log->logger,
+            "ConPTY wait armed: input=%p type=%lu mode_ok=%d mode=0x%08lx mode_error=%lu pending_ok=%d pending=%lu pending_error=%lu",
+            (void *)input, (unsigned long)input_type, (int)mode_ok,
+            (unsigned long)mode, (unsigned long)mode_error, (int)pending_ok,
+            (unsigned long)pending, (unsigned long)pending_error);
+        conpty_wait_armed_trace_written = 1;
+    }
+#endif
+
     if (timeout_ms >= 0) {
         deadline = GetTickCount64() + (ULONGLONG)timeout_ms;
         base_timeout = (DWORD)timeout_ms;
@@ -1840,6 +1860,21 @@ static int cdin_tui_wait(void *opaque, uint32_t requested_events,
         if (context->parser.length == 1u && context->parser.bytes[0] == 0x1bu &&
             (timeout == INFINITE || timeout > 30u)) timeout = 30u;
         wait_status = WaitForMultipleObjects(3u, handles, FALSE, timeout);
+#ifdef _WIN32
+        if (conpty_wait_trace_count < 24u) {
+            DWORD mode = 0u;
+            DWORD pending = 0u;
+            BOOL mode_ok = GetConsoleMode(input, &mode);
+            BOOL pending_ok = GetNumberOfConsoleInputEvents(input, &pending);
+            DWORD wait_error = wait_status == WAIT_FAILED ? GetLastError() : ERROR_SUCCESS;
+            MMLLOG_INFO(context->log->logger,
+                "ConPTY wait result: status=0x%08lx timeout_ms=%lu wait_error=%lu mode_ok=%d mode=0x%08lx pending_ok=%d pending=%lu",
+                (unsigned long)wait_status, (unsigned long)timeout,
+                (unsigned long)wait_error, (int)mode_ok, (unsigned long)mode,
+                (int)pending_ok, (unsigned long)pending);
+            conpty_wait_trace_count++;
+        }
+#endif
         if (wait_status == WAIT_OBJECT_0) {
             *out_ready_events = CDIN_FRONTEND_TUI_EVENT_TERMINAL_READABLE;
             return 0;
@@ -2253,6 +2288,24 @@ static cdin_frontend_tui_io_result cdin_tui_drain_terminal(
     if (was_escape_timeout || buffer_only) return CDIN_FRONTEND_TUI_IO_AGAIN;
 
     amount = context->terminal.read(context->terminal.context, bytes, sizeof(bytes));
+#ifdef _WIN32
+    {
+        static unsigned int conpty_read_trace_count = 0u;
+        if (conpty_read_trace_count < 32u) {
+            DWORD read_error = amount < 0 ? GetLastError() : ERROR_SUCCESS;
+            DWORD mode = 0u;
+            DWORD pending = 0u;
+            BOOL mode_ok = GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode);
+            BOOL pending_ok = GetNumberOfConsoleInputEvents(
+                GetStdHandle(STD_INPUT_HANDLE), &pending);
+            MMLLOG_INFO(context->log->logger,
+                "ConPTY terminal ReadFile result: amount=%ld error=%lu mode_ok=%d mode=0x%08lx pending_ok=%d pending=%lu",
+                (long)amount, (unsigned long)read_error, (int)mode_ok,
+                (unsigned long)mode, (int)pending_ok, (unsigned long)pending);
+            conpty_read_trace_count++;
+        }
+    }
+#endif
     if (amount == 0) {
 #ifdef _WIN32
         MMLLOG_WARN(context->log->logger, "TUI terminal read returned zero bytes");
@@ -2617,6 +2670,22 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
         return 3;
     }
     context.terminal_opened = 1;
+#ifdef _WIN32
+    {
+        HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+        DWORD mode = 0u;
+        DWORD pending = 0u;
+        BOOL mode_ok = GetConsoleMode(input, &mode);
+        DWORD mode_error = mode_ok ? ERROR_SUCCESS : GetLastError();
+        BOOL pending_ok = GetNumberOfConsoleInputEvents(input, &pending);
+        DWORD pending_error = pending_ok ? ERROR_SUCCESS : GetLastError();
+        MMLLOG_INFO(log->logger,
+            "Windows TUI console ready: input=%p type=%lu mode_ok=%d mode=0x%08lx mode_error=%lu pending_ok=%d pending=%lu pending_error=%lu",
+            (void *)input, (unsigned long)GetFileType(input), (int)mode_ok,
+            (unsigned long)mode, (unsigned long)mode_error, (int)pending_ok,
+            (unsigned long)pending, (unsigned long)pending_error);
+    }
+#endif
     if (cdin_tui_create_wakeup_source(&context) != 0 ||
         cdin_tui_install_termination_handler(&context) != 0) {
         MMLLOG_ERROR(log->logger, "Could not initialize TUI wakeup and signal sources");
