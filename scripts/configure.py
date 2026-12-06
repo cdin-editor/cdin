@@ -72,8 +72,8 @@ def absolute_path(value: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--build-dir", default=str(build_root() / "standalone"))
-    parser.add_argument("--prefix", default=str(deps_root() / "install"))
+    parser.add_argument("--build-dir", default=str(build_root(ROOT) / "standalone"))
+    parser.add_argument("--prefix", default=str(deps_root(ROOT) / "install"))
     parser.add_argument(
         "--profile",
         choices=("tui", "gui-sdl"),
@@ -82,7 +82,7 @@ def main() -> int:
     args = parser.parse_args()
 
     manifest_path = (
-        deps_root() / f"registry-workspace-{args.profile}" / "registry-manifest.json"
+        deps_root(ROOT) / f"registry-workspace-{args.profile}" / "registry-manifest.json"
     )
     backend_version = selected_package_version(manifest_path, "backend", "default")
     frontend_version = selected_package_version(
@@ -96,8 +96,8 @@ def main() -> int:
         "-B", absolute_path(args.build_dir),
         "-DCMAKE_BUILD_TYPE=Release",
         f"-DCMAKE_INSTALL_PREFIX={absolute_path(args.prefix)}",
-        f"-DCDIN_RUNTIME_SOURCE_DIR={absolute_path(str(deps_root() / 'src' / 'runtime'))}",
-        f"-DCDIN_REGISTRY_WORKSPACE={absolute_path(str(deps_root() / f'registry-workspace-{args.profile}'))}",
+        f"-DCDIN_RUNTIME_SOURCE_DIR={absolute_path(str(deps_root(ROOT) / 'src' / 'runtime'))}",
+        f"-DCDIN_REGISTRY_WORKSPACE={absolute_path(str(deps_root(ROOT) / f'registry-workspace-{args.profile}'))}",
         f"-DCDIN_REGISTRY_PROFILE={args.profile}",
         f"-DCDIN_BACKEND_PACKAGE_VERSION={backend_version}",
         f"-DCDIN_FRONTEND_PACKAGE_VERSION={frontend_version}",
