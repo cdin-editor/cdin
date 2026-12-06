@@ -216,7 +216,7 @@ jobs:
           print("Removed only disposable Registry workspaces; verified caches are preserved")
           PY
 
-      - name: Reinstall the Kernel/logger SDK from its exact cached archive
+      - name: Reinstall SDK and full product using verified warm caches only
         env:
           CDIN_OFFLINE: "1"
           HTTP_PROXY: http://127.0.0.1:9
@@ -227,9 +227,6 @@ jobs:
           all_proxy: http://127.0.0.1:9
           NO_PROXY: ""
           no_proxy: ""
-        run: python scripts/deps.py --force
-
-      - name: Extra action probe
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          path: .workflow-probe-checkout
+        run: |
+          python scripts/deps.py --force
+          make install
