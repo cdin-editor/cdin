@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <string.h>
 #ifdef _WIN32
+#include <io.h>
 #include <direct.h>
 #include <process.h>
 #include <windows.h>
@@ -1664,23 +1665,41 @@ static void cdin_tui_trace_console_state(
     cdin_tui_context *context, const char *stage)
 {
     HANDLE input;
-    DWORD mode = 0u;
+    HANDLE output;
+    HANDLE error;
+    HANDLE crt_error;
+    DWORD input_mode = 0u;
+    DWORD output_mode = 0u;
+    DWORD error_mode = 0u;
+    DWORD crt_error_mode = 0u;
     DWORD pending = 0u;
-    DWORD mode_error;
-    DWORD pending_error;
-    BOOL mode_ok;
+    BOOL input_mode_ok;
+    BOOL output_mode_ok;
+    BOOL error_mode_ok;
+    BOOL crt_error_mode_ok;
     BOOL pending_ok;
     if (context == NULL || context->log == NULL || context->log->logger == NULL) return;
     input = GetStdHandle(STD_INPUT_HANDLE);
-    mode_ok = GetConsoleMode(input, &mode);
-    mode_error = mode_ok ? ERROR_SUCCESS : GetLastError();
+    output = GetStdHandle(STD_OUTPUT_HANDLE);
+    error = GetStdHandle(STD_ERROR_HANDLE);
+    crt_error = (HANDLE)_get_osfhandle(_fileno(stderr));
+    input_mode_ok = GetConsoleMode(input, &input_mode);
+    output_mode_ok = GetConsoleMode(output, &output_mode);
+    error_mode_ok = GetConsoleMode(error, &error_mode);
+    crt_error_mode_ok = GetConsoleMode(crt_error, &crt_error_mode);
     pending_ok = GetNumberOfConsoleInputEvents(input, &pending);
-    pending_error = pending_ok ? ERROR_SUCCESS : GetLastError();
     MMLLOG_INFO(context->log->logger,
-        "Windows TUI console state: stage=%s input=%p type=%lu mode_ok=%d mode=0x%08lx mode_error=%lu pending_ok=%d pending=%lu pending_error=%lu",
-        stage, (void *)input, (unsigned long)GetFileType(input), (int)mode_ok,
-        (unsigned long)mode, (unsigned long)mode_error, (int)pending_ok,
-        (unsigned long)pending, (unsigned long)pending_error);
+        "Windows TUI console state: stage=%s stdin=%p type=%lu mode_ok=%d mode=0x%08lx stdout=%p type=%lu mode_ok=%d mode=0x%08lx stderr=%p type=%lu mode_ok=%d mode=0x%08lx crt_stderr=%p type=%lu mode_ok=%d mode=0x%08lx pending_ok=%d pending=%lu",
+        stage,
+        (void *)input, (unsigned long)GetFileType(input), (int)input_mode_ok,
+        (unsigned long)input_mode,
+        (void *)output, (unsigned long)GetFileType(output), (int)output_mode_ok,
+        (unsigned long)output_mode,
+        (void *)error, (unsigned long)GetFileType(error), (int)error_mode_ok,
+        (unsigned long)error_mode,
+        (void *)crt_error, (unsigned long)GetFileType(crt_error), (int)crt_error_mode_ok,
+        (unsigned long)crt_error_mode,
+        (int)pending_ok, (unsigned long)pending);
 }
 #endif
 
@@ -2804,6 +2823,9 @@ int cdin_frontend_tui_launch(const cdin_options *options, cdin_log *log)
         goto cleanup;
     }
     backend_created = 1;
+#ifdef _WIN32
+    cdin_tui_trace_console_state(&context, "after-backend-create");
+#endif
     backend_status = cdin_backend_start(context.backend);
     if (backend_status != CDIN_BACKEND_OK) {
         MMLLOG_ERROR(log->logger, "Backend start failed for TUI: %s",
