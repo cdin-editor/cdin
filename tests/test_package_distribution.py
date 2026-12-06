@@ -189,6 +189,31 @@ class InstalledDistributionTests(unittest.TestCase):
             self.assertTrue((extracted / "LICENSE").is_file())
             self.assertTrue((extracted / "NOTICE").is_file())
 
+    def test_beta_product_version_is_embedded_in_archive_and_manifest(self) -> None:
+        if os.name == "nt":
+            self.skipTest("the fixture executable is not a Windows PE binary")
+        self.executable.write_text(
+            "#!/bin/sh\\n"
+            "case \\"$1\\" in\\n"
+            "  --version) echo 'cdin 0.3.0-beta.1'; exit 0 ;;\\n"
+            "  --check) app_root=$(CDPATH= cd -- \\"$(dirname \\"$0\\")/..\\" && pwd); test -d \\"$app_root/share/cdin/lua\\"; exit $? ;;\\n"
+            "  *) exit 2 ;;\\n"
+            "esac\\n",
+            encoding="utf-8",
+        )
+        self.executable.chmod(0o755)
+        with patch.dict(os.environ, {"CDIN_PRODUCT_VERSION": "v0.3.0-beta.1"}):
+            result = self.package(run_smoke=True)
+        archive = Path(result["archive"])
+        manifest = json.loads(Path(result["manifest"]).read_text(encoding="utf-8"))
+        self.assertTrue(archive.name.startswith("cdin-0.3.0-beta.1-"))
+        self.assertEqual(manifest["product_version"], "0.3.0-beta.1")
+
+    def test_rejects_invalid_beta_semver_override(self) -> None:
+        with patch.dict(os.environ, {"CDIN_PRODUCT_VERSION": "0.3.0-beta.01"}):
+            with self.assertRaisesRegex(DistributionError, "leading zero"):
+                self.package(run_smoke=False)
+
     def test_tui_distribution_rejects_sdl3(self) -> None:
         library = self.prefix / "lib" / "libSDL3.a"
         library.parent.mkdir(parents=True)
