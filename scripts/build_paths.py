@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def work_root() -> Path:
+def work_root(repository_root: Path = ROOT) -> Path:
     """Return the external work root, or the repository for legacy layouts.
 
     The override must be absolute and must not point into the source checkout.
@@ -29,7 +29,7 @@ def work_root() -> Path:
         raise ValueError("CDIN_WORK_ROOT must be an absolute path")
 
     resolved = candidate.resolve()
-    repository = ROOT.resolve()
+    repository = repository_root.resolve()
     if resolved == repository or repository in resolved.parents:
         raise ValueError(
             "CDIN_WORK_ROOT must be outside the CDIN source checkout; "
@@ -38,16 +38,16 @@ def work_root() -> Path:
     return resolved
 
 
-def deps_root() -> Path:
+def deps_root(repository_root: Path = ROOT) -> Path:
     """Directory for downloaded dependencies, SDKs and Registry workspaces."""
-    return work_root() / ".deps"
+    return work_root(repository_root) / ".deps"
 
 
-def build_root() -> Path:
+def build_root(repository_root: Path = ROOT) -> Path:
     """Directory for generated CMake and component build trees."""
-    return work_root() / "build"
+    return work_root(repository_root) / "build"
 
 
-def dist_root() -> Path:
+def dist_root(repository_root: Path = ROOT) -> Path:
     """Directory for generated source/product distributions and reports."""
-    return work_root() / "dist"
+    return work_root(repository_root) / "dist"
