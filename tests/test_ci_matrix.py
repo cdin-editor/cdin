@@ -82,7 +82,7 @@ class NativeProductMatrixTests(unittest.TestCase):
     def test_product_acceptance_checks_the_staged_sdl3_sdk_prefix(self) -> None:
         acceptance = PRODUCT_ACCEPTANCE_WORKFLOW.read_text(encoding="utf-8")
         build_stack = (ROOT / "scripts" / "build_stack.py").read_text(encoding="utf-8")
-        self.assertIn('PREFIX = deps_root() / "install"', build_stack)
+        self.assertIn('PREFIX = deps_root(ROOT) / "install"', build_stack)
         self.assertIn(
             'sdl_sdk = root / ".deps" / "install" / "share" / "cdin" / "sdl3-sdk.json"',
             acceptance,
