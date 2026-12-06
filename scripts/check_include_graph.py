@@ -18,13 +18,18 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD_ROOT = ROOT / "build" / "stack" / "cdin"
+try:
+    from .build_paths import build_root, deps_root
+except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import build_root, deps_root
+
+BUILD_ROOT = build_root(ROOT) / "stack" / "cdin"
 SOURCE_ROOT = ROOT / "src"
 DEFAULT_DATABASE = BUILD_ROOT / "compile_commands.json"
-DEPENDENCY_ROOT = ROOT / ".deps"
+DEPENDENCY_ROOT = deps_root(ROOT)
 INSTALL_PREFIX = DEPENDENCY_ROOT / "install"
 PRIVATE_BUILD_ROOTS = tuple(
-    ROOT / "build" / "stack" / name
+    build_root(ROOT) / "stack" / name
     for name in ("logger", "kernel", "backend", "frontend")
 )
 ALLOWED_SYSTEM_ROOTS = tuple(

@@ -12,8 +12,13 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+try:
+    from .build_paths import deps_root, dist_root
+except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import deps_root, dist_root
+
 FULL_REVISION = re.compile(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})")
-DIST = ROOT / "dist"
+DIST = dist_root(ROOT)
 ARCHIVE = DIST / "cdin-composition-root-source.zip"
 CHECKSUM = DIST / "cdin-composition-root-source.zip.sha256"
 
@@ -35,7 +40,7 @@ def main() -> int:
     if expected != actual:
         raise SystemExit(f"source archive checksum mismatch: expected {expected}, got {actual}")
 
-    manifest_path = ROOT / ".deps" / f"registry-workspace-{profile}" / "registry-manifest.json"
+    manifest_path = deps_root(ROOT) / f"registry-workspace-{profile}" / "registry-manifest.json"
     if not manifest_path.is_file():
         raise SystemExit(f"Registry Resolved Manifest missing: {manifest_path}")
     manifest_bytes = manifest_path.read_bytes()

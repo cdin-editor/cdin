@@ -80,7 +80,15 @@ Use the `lua54` package rather than the unversioned `lua` package. The CI build 
 
 ### WSL
 
-When using the Linux build from WSL, keep the checkout on the WSL Linux filesystem (for example `~/code/cdin`) rather than under `/mnt/c` or `/mnt/d`. Registry 1.0.1 publishes prepared workspaces with Linux `renameat2(RENAME_NOREPLACE)`; the observed DrvFS-backed `/mnt/d` mount rejects that operation with `EINVAL`. Registry compatibility is tracked in [Registry #82](https://github.com/cdin-editor/registry/issues/82). Until a fallback preserves the same atomic no-overwrite guarantee, use a checkout under the WSL home directory.
+When the checkout is on a Windows-mounted drive such as `/mnt/d/code/cdin`, keep the source tree and `.git` there and redirect generated build state to the WSL Linux filesystem with `CDIN_WORK_ROOT`:
+
+```sh
+cd /mnt/d/code/cdin
+export CDIN_WORK_ROOT="$HOME/.cache/cdin-work"
+make install
+```
+
+CDIN then keeps the Registry workspace, SDK/component caches, install prefix, CMake build trees and generated distributions under `$CDIN_WORK_ROOT`; source files and Git metadata remain in the original checkout. The override must be an absolute path outside the source checkout. Unset it to return to the historical repository-local `.deps`, `build` and `dist` layout. This avoids invoking Registry's Linux `renameat2(RENAME_NOREPLACE)` publisher on DrvFS without weakening its atomic no-overwrite guarantee. Generic Registry DrvFS compatibility remains tracked in [Registry #82](https://github.com/cdin-editor/registry/issues/82).
 
 ## 3. Resolve, build and test the component stack
 
@@ -170,16 +178,17 @@ Pipeline is the standard local/CI entry point. Its tasks are declared in `pipeli
 For a faster iteration after all components are installed, use CMake directly:
 
 ```sh
-cmake -S . -B build/standalone \
+cmake -S . -B "${CDIN_WORK_ROOT:-$PWD}/build/standalone" \
   -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_INSTALL_PREFIX="$PWD/.deps/install" \
-  -DCDIN_RUNTIME_SOURCE_DIR="$PWD/.deps/src/runtime" \
+  -DCMAKE_INSTALL_PREFIX="${CDIN_WORK_ROOT:-$PWD}/.deps/install" \
+  -DCDIN_RUNTIME_SOURCE_DIR="${CDIN_WORK_ROOT:-$PWD}/.deps/src/runtime" \
+  -DCDIN_REGISTRY_WORKSPACE="${CDIN_WORK_ROOT:-$PWD}/.deps/registry-workspace-tui" \
   -DCDIN_REGISTRY_PROFILE=tui \
   -DCDIN_BACKEND_PACKAGE_VERSION="$(python3 scripts/registry_version.py backend)" \
   -DCDIN_FRONTEND_PACKAGE_VERSION="$(python3 scripts/registry_version.py frontend --variant tui)" \
   -DCDIN_ENABLE_GUI_SDL=OFF
-cmake --build build/standalone --parallel
-ctest --test-dir build/standalone --output-on-failure
+cmake --build "${CDIN_WORK_ROOT:-$PWD}/build/standalone" --parallel
+ctest --test-dir "${CDIN_WORK_ROOT:-$PWD}/build/standalone" --output-on-failure
 ```
 
 This does not rebuild or retest the pinned component repositories. Use `make stack` or `pipeline run check` before treating a change as integration-verified.

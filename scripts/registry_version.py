@@ -8,6 +8,11 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+try:
+    from .build_paths import deps_root
+except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import deps_root
+
 
 
 def main() -> int:
@@ -18,7 +23,7 @@ def main() -> int:
                         default=os.environ.get("CDIN_FRONTEND_VARIANT", "tui"))
     args = parser.parse_args()
     manifest = (
-        ROOT / ".deps" / f"registry-workspace-{args.profile}" / "registry-manifest.json"
+        deps_root(ROOT) / f"registry-workspace-{args.profile}" / "registry-manifest.json"
     )
     if not manifest.is_file():
         raise SystemExit(f"Registry manifest not found: {manifest}; run make registry")

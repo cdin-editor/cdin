@@ -146,6 +146,8 @@ jobs:
           PY
       - name: Verify native product matrix contract
         run: python -m unittest discover -s tests -p test_ci_matrix.py
+      - name: Verify configurable build work-root paths
+        run: python -m unittest discover -s tests -p test_build_paths.py
       - name: Run SDK, Registry and SDL3 artifact bootstrap tests
         run: |
           python -m unittest discover -s tests -p test_deps.py

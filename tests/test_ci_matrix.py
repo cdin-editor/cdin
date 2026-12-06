@@ -82,7 +82,7 @@ class NativeProductMatrixTests(unittest.TestCase):
     def test_product_acceptance_checks_the_staged_sdl3_sdk_prefix(self) -> None:
         acceptance = PRODUCT_ACCEPTANCE_WORKFLOW.read_text(encoding="utf-8")
         build_stack = (ROOT / "scripts" / "build_stack.py").read_text(encoding="utf-8")
-        self.assertIn('PREFIX = ROOT / ".deps" / "install"', build_stack)
+        self.assertIn('PREFIX = deps_root(ROOT) / "install"', build_stack)
         self.assertIn(
             'sdl_sdk = root / ".deps" / "install" / "share" / "cdin" / "sdl3-sdk.json"',
             acceptance,
@@ -91,6 +91,13 @@ class NativeProductMatrixTests(unittest.TestCase):
             'sdl_sdk = root / ".deps" / "sdk" / "share" / "cdin" / "sdl3-sdk.json"',
             acceptance,
         )
+
+    def test_make_build_runs_the_complete_staged_stack(self) -> None:
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn("build: stack", makefile)
+        self.assertNotIn("build: configure", makefile)
+        self.assertIn("BUILD_ROOT ?= $(WORK_ROOT)/build", makefile)
+        self.assertIn('scripts/clean.py --build-dir "$(BUILD_ROOT)"', makefile)
 
     def test_product_catalog_is_immutable_and_workflows_need_no_cross_repo_token(self) -> None:
         catalog_path = ROOT / "registry" / "catalog-index.json"

@@ -20,6 +20,11 @@ import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
+try:
+    from .build_paths import deps_root, dist_root
+except ImportError:  # Direct execution: scripts/ is sys.path[0].
+    from build_paths import deps_root, dist_root
+
 LOCK = ROOT / "deps.lock"
 MAX_SOURCE_BYTES = 128 * 1024 * 1024
 MAX_EXTRACTED_BYTES = 512 * 1024 * 1024
@@ -361,8 +366,8 @@ def build_archive(prefix: Path, output: Path) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "dist")
-    parser.add_argument("--work-dir", type=Path, default=ROOT / ".deps" / "sdl3-sdk-build")
+    parser.add_argument("--output-dir", type=Path, default=dist_root(ROOT))
+    parser.add_argument("--work-dir", type=Path, default=deps_root(ROOT) / "sdl3-sdk-build")
     args = parser.parse_args()
 
     os_name, arch = target_identity()
