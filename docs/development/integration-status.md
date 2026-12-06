@@ -10,14 +10,14 @@
 | Gate | Exact current evidence | Status |
 | --- | --- | --- |
 | Runtime 1.1.0 | Published immutable [Release](https://github.com/cdin-editor/runtime/releases/tag/v1.1.0); exact tag commit `d000ede41f67af0d4cd01863ed84c3b467a2144e` | Published |
-| Runtime Catalog/lock consumption | [CDIN PR #162](https://github.com/cdin-editor/cdin/pull/162), current head `9def22bdafaf5e2505dc16517c03446f895fa432` at last evidence refresh | Open |
-| Product Acceptance | [PR run 47637716758](https://github.com/cdin-editor/cdin/actions/runs/47637716758): ten Installed product jobs created; all queued at last inspection | Not yet passed |
-| Native CI | [PR run 47637716632](https://github.com/cdin-editor/cdin/actions/runs/47637716632): eleven jobs created; queued | Not yet passed |
-| SDL3 SDK | [PR run 47637716802](https://github.com/cdin-editor/cdin/actions/runs/47637716802): five target jobs created; queued | Not yet passed |
+| Runtime Catalog/lock consumption | [CDIN PR #162](https://github.com/cdin-editor/cdin/pull/162), current head `28826a7db84674979c15f9699439b0bf3df5f694` | Open |
+| Product Acceptance | [PR run 47643905243](https://github.com/cdin-editor/cdin/actions/runs/47643905243): ten Installed product jobs created; queued at last inspection | Not yet passed |
+| Native CI | [PR run 47643905240](https://github.com/cdin-editor/cdin/actions/runs/47643905240): eleven jobs created; queued | Not yet passed |
+| SDL3 SDK | [PR run 47643905219](https://github.com/cdin-editor/cdin/actions/runs/47643905219): five target jobs created; queued/in progress | Not yet passed |
 | Warm/offline, no-Go/no-Git, WSL | Tracked in [CDIN #158](https://github.com/cdin-editor/cdin/issues/158) | Open |
 | Installable immutable Beta publisher | [CDIN #161](https://github.com/cdin-editor/cdin/issues/161), depends on [Pipeline #41](https://github.com/m-mdy-m/pipeline/issues/41) | Not implemented |
 
-The zero-job workflow-validation issue was traced to duplicate uppercase/lowercase proxy environment aliases in Offline job steps. Product Acceptance now uses uppercase-only proxy keys and PR-aware concurrency; its exact-head PR workflow creates all ten jobs. Job creation is not acceptance: all ten jobs must finish and their archive/checksum/Manifest outputs must verify. The PR run is pre-merge only; final publishable artifacts must be created by a post-merge manual Product Acceptance run on the same `main` SHA with `product_version=0.3.0-beta.1`.
+The zero-job workflow-validation issue was traced to duplicate uppercase/lowercase proxy environment aliases in Offline job steps, which collide on case-insensitive Windows environments. Product Acceptance now uses uppercase-only proxy keys, a fixed Bash default, PR-aware concurrency and a unique group for independent runs. Release candidates are validated on their PR to `main` (there is no duplicate `release/**` push matrix); the full immutable Beta artifacts are built after merge by a manual `workflow_dispatch` on the exact accepted `main` SHA. The latest exact PR head creates all ten jobs, but job creation is not acceptance: all ten jobs must finish and their archive/checksum/Manifest outputs must verify. The PR run is pre-merge only; final publishable artifacts must be created by a post-merge manual Product Acceptance run on the same `main` SHA with `product_version=0.3.0-beta.1`.
 
 CDIN Beta publication remains blocked until:
 - all ten Product Acceptance jobs pass on one exact PR head, including the second complete Offline `make install`;
