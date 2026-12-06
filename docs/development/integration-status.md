@@ -1,6 +1,6 @@
 # Current integration status — 2026-12-06 (Beta candidate PR #162; Runtime v1.1.0 published)
 
-**Product state: DEVELOPMENT — NOT PRODUCT READY.** The artifact-first dependency stack is now merged and the ten-way installed-product matrix is green. This does not make the interactive editor or the CDIN 1.0.0 Stable release ready.
+**Product state: DEVELOPMENT — NOT PRODUCT READY.** The previously merged artifact-first dependency graph on the older Runtime 1.0.0 main line passed its ten-way clean-install matrix. That historical result does not validate the current Runtime 1.1.0 Beta candidate, the new full offline reinstall, or the interactive editor. The Beta candidate remains unaccepted.
 
 
 ## Installable Beta candidate — `v0.3.0-beta.1`
@@ -9,13 +9,13 @@
 
 | Gate | Exact current evidence | Status |
 | --- | --- | --- |
-| Runtime 1.1.0 | Published immutable [Release](https://github.com/cdin-editor/runtime/releases/tag/v1.1.0); exact tag commit `d000ede41f67af0d4cd01863ed84c3b467a2144e` | <badge color="success">Published</badge> |
-| Runtime Catalog/lock consumption | [CDIN PR #162](https://github.com/cdin-editor/cdin/pull/162), current head `9def22bdafaf5e2505dc16517c03446f895fa432` at last evidence refresh | <badge color="warning">Open</badge> |
-| Product Acceptance | [PR run 47637716758](https://github.com/cdin-editor/cdin/actions/runs/47637716758): ten Installed product jobs created; all queued at last inspection | <badge color="warning">Not yet passed</badge> |
-| Native CI | [PR run 47637716632](https://github.com/cdin-editor/cdin/actions/runs/47637716632): eleven jobs created; queued | <badge color="warning">Not yet passed</badge> |
-| SDL3 SDK | [PR run 47637716802](https://github.com/cdin-editor/cdin/actions/runs/47637716802): five target jobs created; queued | <badge color="warning">Not yet passed</badge> |
-| Warm/offline, no-Go/no-Git, WSL | Tracked in [CDIN #158](https://github.com/cdin-editor/cdin/issues/158) | <badge color="warning">Open</badge> |
-| Installable immutable Beta publisher | [CDIN #161](https://github.com/cdin-editor/cdin/issues/161), depends on [Pipeline #41](https://github.com/m-mdy-m/pipeline/issues/41) | <badge color="warning">Not implemented</badge> |
+| Runtime 1.1.0 | Published immutable [Release](https://github.com/cdin-editor/runtime/releases/tag/v1.1.0); exact tag commit `d000ede41f67af0d4cd01863ed84c3b467a2144e` | Published |
+| Runtime Catalog/lock consumption | [CDIN PR #162](https://github.com/cdin-editor/cdin/pull/162), current head `9def22bdafaf5e2505dc16517c03446f895fa432` at last evidence refresh | Open |
+| Product Acceptance | [PR run 47637716758](https://github.com/cdin-editor/cdin/actions/runs/47637716758): ten Installed product jobs created; all queued at last inspection | Not yet passed |
+| Native CI | [PR run 47637716632](https://github.com/cdin-editor/cdin/actions/runs/47637716632): eleven jobs created; queued | Not yet passed |
+| SDL3 SDK | [PR run 47637716802](https://github.com/cdin-editor/cdin/actions/runs/47637716802): five target jobs created; queued | Not yet passed |
+| Warm/offline, no-Go/no-Git, WSL | Tracked in [CDIN #158](https://github.com/cdin-editor/cdin/issues/158) | Open |
+| Installable immutable Beta publisher | [CDIN #161](https://github.com/cdin-editor/cdin/issues/161), depends on [Pipeline #41](https://github.com/m-mdy-m/pipeline/issues/41) | Not implemented |
 
 The zero-job workflow-validation issue was traced to duplicate uppercase/lowercase proxy environment aliases in Offline job steps. Product Acceptance now uses uppercase-only proxy keys and unique per-run concurrency; its exact-head PR workflow creates all ten jobs. Job creation is not acceptance: wait for all ten jobs to finish and verify their archive/checksum/Manifest outputs before changing this status.
 
