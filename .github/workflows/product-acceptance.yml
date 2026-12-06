@@ -156,3 +156,21 @@ jobs:
               raise SystemExit("Windows product acceptance requires the UCRT64 ABI")
           print(f"Verified native target: {actual}")
           PY
+
+      - name: Verify artifact-first bootstrap contracts
+        run: |
+          python -m unittest discover -s tests -p test_ci_matrix.py
+          python -m unittest discover -s tests -p test_deps.py
+          python -m unittest discover -s tests -p test_registry_artifact.py
+          python -m unittest discover -s tests -p "test_*sdl3*.py"
+          python -m unittest discover -s tests -p test_package_distribution.py
+
+      - name: Install the pinned Kernel/logger SDK through the consumer bootstrap
+        run: python scripts/deps.py
+
+      - name: Verify the installed SDK against the immutable lock
+        run: python scripts/deps.py --verify
+
+      - name: Install the product using consumer defaults only
+        run: make install
+
