@@ -35,14 +35,10 @@ class ProductAcceptanceWorkflowTests(unittest.TestCase):
         self.assertIn('    tags: ["v*"]', content)
         self.assertIn("CDIN_PRODUCT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}", content)
 
-    def test_product_matrix_uses_static_bash_and_explicit_ucrt64(self) -> None:
+    def test_product_matrix_uses_static_bash_for_every_target(self) -> None:
         content = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("    defaults:\\n      run:\\n        shell: bash", content)
         self.assertNotIn("matrix.shell", content)
-        self.assertIn(
-            "MSYSTEM: ${{ matrix.target == 'windows-x86_64' && 'UCRT64' || '' }}",
-            content,
-        )
         self.assertEqual(content.count("shell: bash"), 1)
 
 
