@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -56,6 +59,44 @@ class ProductVersionTests(unittest.TestCase):
         # The regex recognises the shape; the semantic rule is enforced by
         # the configure/build/package validation layer.
         self.assertIsNotNone(SEMVER.fullmatch(version))
+
+    def test_absent_override_clears_a_previous_cmake_cache_value(self) -> None:
+        self.assertEqual(
+            product_version_cmake_option({}),
+            ["-UCDIN_PRODUCT_VERSION"],
+        )
+
+    def test_direct_cmake_configuration_rejects_invalid_semver(self) -> None:
+        cmake = shutil.which("cmake")
+        if cmake is None:
+            self.skipTest("CMake is not available in this test environment")
+
+        invalid_versions = (
+            "0.3.0-beta..1",
+            "0.3.0-beta.01",
+            "01.3.0",
+        )
+        for version in invalid_versions:
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as temporary:
+                result = subprocess.run(
+                    [
+                        cmake,
+                        "-S", str(ROOT),
+                        "-B", str(Path(temporary) / "build"),
+                        f"-DCDIN_PRODUCT_VERSION={version}",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                output = f"{result.stdout}\\n{result.stderr}"
+                self.assertNotEqual(result.returncode, 0, output)
+                self.assertIn("CDIN_PRODUCT_VERSION", output)
+                if version == "0.3.0-beta.01":
+                    self.assertIn("leading zero", output)
+                else:
+                    self.assertIn("not valid SemVer", output)
+
 
 
 if __name__ == "__main__":
