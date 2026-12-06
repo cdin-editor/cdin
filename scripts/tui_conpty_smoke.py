@@ -500,6 +500,11 @@ def run_editor(executable: Path, runtime_root: Path, working: Path) -> None:
         # Keep the save and quit controls in separate ConPTY input writes.
         # The file check proves Ctrl+S was processed before Ctrl+Q is sent,
         # rather than treating a fast control-byte burst as one opaque action.
+        print(
+            f"CDIN_CONPTY_CONTROL_DIAGNOSTIC ctrl_s={CTRL_S.hex()} ctrl_q={CTRL_Q.hex()} "
+            f"script={Path(__file__).resolve()}",
+            flush=True,
+        )
         session.write(CTRL_S)  # Ctrl+S.
         wait_for_file_bytes(scratch_candidate, expected_payload, 8.0)
 
