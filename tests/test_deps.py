@@ -15,7 +15,7 @@ from scripts.deps import (
 
 class WindowsPowerShellPathTests(unittest.TestCase):
     def test_native_windows_paths_do_not_require_cygpath(self) -> None:
-        path = PureWindowsPath(r"D:\\CODE\\cdin\\.deps\\sdk\\install.ps1")
+        path = PureWindowsPath(r"D:\CODE\cdin\.deps\sdk\install.ps1")
         with (
             patch("scripts.deps.os.name", "nt"),
             patch("scripts.deps.shutil.which", return_value=None),
