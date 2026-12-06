@@ -11,20 +11,20 @@
 | --- | --- | --- |
 | Runtime 1.1.0 | Published immutable [Release](https://github.com/cdin-editor/runtime/releases/tag/v1.1.0); exact tag commit `d000ede41f67af0d4cd01863ed84c3b467a2144e` | Published |
 | Runtime Catalog/lock consumption | [CDIN PR #162](https://github.com/cdin-editor/cdin/pull/162), current head `28826a7db84674979c15f9699439b0bf3df5f694` | Open |
-| Product Acceptance | [PR run 47643905243](https://github.com/cdin-editor/cdin/actions/runs/47643905243): ten Installed product jobs created; queued at last inspection | Not yet passed |
+| Product Acceptance | [PR run 47646487977](https://github.com/cdin-editor/cdin/actions/runs/47646487977): ten Installed product jobs created; 1 in progress and 9 queued at last inspection | Not yet passed |
 | Native CI | [PR run 47643905240](https://github.com/cdin-editor/cdin/actions/runs/47643905240): eleven jobs created; queued | Not yet passed |
 | SDL3 SDK | [PR run 47643905219](https://github.com/cdin-editor/cdin/actions/runs/47643905219): five target jobs created; queued/in progress | Not yet passed |
 | Warm/offline, no-Go/no-Git, WSL | Tracked in [CDIN #158](https://github.com/cdin-editor/cdin/issues/158) | Open |
-| Installable immutable Beta publisher | [CDIN #161](https://github.com/cdin-editor/cdin/issues/161), depends on [Pipeline #41](https://github.com/m-mdy-m/pipeline/issues/41) | Not implemented |
+| Installable immutable Beta publisher | [Pipeline PR #43](https://github.com/m-mdy-m/pipeline/pull/43) implements the reusable verifier/publisher; CDIN [#161](https://github.com/cdin-editor/cdin/issues/161) adds `.github/workflows/publish-beta.yml` pinned to Pipeline commit `0a7ecbbb77421e541cf3820f6384c407c792f997` | Implemented in open PRs; exact-head Pipeline CI and merge are still required |
 
-The zero-job workflow-validation issue was traced to duplicate uppercase/lowercase proxy environment aliases in Offline job steps, which collide on case-insensitive Windows environments. Product Acceptance now uses uppercase-only proxy keys, a fixed Bash default, PR-aware concurrency and a unique group for independent runs. Release candidates are validated on their PR to `main` (there is no duplicate `release/**` push matrix); the full immutable Beta artifacts are built after merge by a manual `workflow_dispatch` on the exact accepted `main` SHA. The latest exact PR head creates all ten jobs, but job creation is not acceptance: all ten jobs must finish and their archive/checksum/Manifest outputs must verify. The PR run is pre-merge only; final publishable artifacts must be created by a post-merge manual Product Acceptance run on the same `main` SHA with `product_version=0.3.0-beta.1`.
+The zero-job workflow-validation issue was traced to duplicate uppercase/lowercase proxy environment aliases in Offline job steps, which collide on case-insensitive Windows environments. Product Acceptance now uses uppercase-only proxy keys, a fixed Bash default, PR-aware concurrency and a unique group for independent runs. Release candidates are validated on their PR to `main` (there is no duplicate `release/**` push matrix); the full immutable Beta artifacts are built after merge by a manual `workflow_dispatch` on the exact accepted `main` SHA. The latest exact PR head `5de3ad7053ffe237a634396dc879ea9cbc0db784` creates all ten jobs, but job creation is not acceptance: all ten jobs must finish and their archive/checksum/Manifest outputs must verify. The PR run is pre-merge only; final publishable artifacts must be created by a post-merge manual Product Acceptance run on the same `main` SHA with `product_version=0.3.0-beta.1`.
 
 CDIN Beta publication remains blocked until:
 - all ten Product Acceptance jobs pass on one exact PR head, including the second complete Offline `make install`;
 - Native CI and all five SDL3 SDK checks pass on the same head;
 - the extracted executable reports `cdin 0.3.0-beta.1` and `--check` succeeds outside the source checkout;
 - warm/no-Go/no-Git/WSL and clean-machine prerequisites are documented and verified;
-- Pipeline #41 provides immutable artifact promotion with checksum/Manifest/provenance validation from the successful post-merge `workflow_dispatch` run on `main`; the `v0.3.0-beta.1` tag must resolve to that exact run's SHA.
+- Pipeline [PR #43](https://github.com/m-mdy-m/pipeline/pull/43) provides the reusable immutable artifact verifier/publisher; CDIN's `.github/workflows/publish-beta.yml` caller pins it to commit `0a7ecbbb77421e541cf3820f6384c407c792f997`. The reusable workflow validates checksums, archive contents, Registry Manifest, exact source run/attempt/SHA, and refuses tag/asset replacement. Do not use the caller until Pipeline PR #43 is merged and the post-merge manual `workflow_dispatch` on `main` has passed all ten jobs.
 
 Do not create the `v0.3.0-beta.1` tag or Release from a source ZIP, partial matrix or queued run. Stable remains separately NO-GO under CDIN #111.
 
