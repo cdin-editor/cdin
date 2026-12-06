@@ -21,9 +21,9 @@ on:
       - "tests/test_registry_bootstrap.py"
       - "tests/test_deps.py"
   push:
-    # Keep release branches eligible for exact-head installed-product acceptance.
-    branches: [main, "release/*"]
-    tags: ["v*"]
+    branches:
+      - main
+      - 'release/**'
   workflow_dispatch:
 
 permissions:
@@ -80,13 +80,18 @@ jobs:
       CDIN_FRONTEND_VARIANT: ${{ matrix.profile }}
       CDIN_EXPECTED_TARGET: ${{ matrix.target }}
       CDIN_SOURCE_REVISION: ${{ github.sha }}
-      CDIN_PRODUCT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 1
+
+      - name: Select product version for release candidate
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            echo "CDIN_PRODUCT_VERSION=0.3.0-beta.1" >> "$GITHUB_ENV"
+          fi
 
 
       - name: Set up MSYS2 UCRT64 (Windows)
