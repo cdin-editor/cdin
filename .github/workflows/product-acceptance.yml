@@ -229,5 +229,7 @@ jobs:
           no_proxy: ""
         run: python scripts/deps.py --force
 
-      - name: Offline reinstall probe
-        run: echo probe
+      - name: Extra action probe
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: .workflow-probe-checkout
