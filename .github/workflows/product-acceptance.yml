@@ -57,33 +57,43 @@ jobs:
         include:
           - target: linux-x86_64
             os: ubuntu-24.04
+            shell: bash
             profile: tui
           - target: linux-arm64
             os: ubuntu-24.04-arm
+            shell: bash
             profile: tui
           - target: macos-x86_64
             os: macos-15-intel
+            shell: bash
             profile: tui
           - target: macos-arm64
             os: macos-15
+            shell: bash
             profile: tui
           - target: windows-x86_64
             os: windows-latest
+            shell: 'msys2 {0}'
             profile: tui
           - target: linux-x86_64
             os: ubuntu-24.04
+            shell: bash
             profile: gui-sdl
           - target: linux-arm64
             os: ubuntu-24.04-arm
+            shell: bash
             profile: gui-sdl
           - target: macos-x86_64
             os: macos-15-intel
+            shell: bash
             profile: gui-sdl
           - target: macos-arm64
             os: macos-15
+            shell: bash
             profile: gui-sdl
           - target: windows-x86_64
             os: windows-latest
+            shell: 'msys2 {0}'
             profile: gui-sdl
     runs-on: ${{ matrix.os }}
     env:
@@ -98,9 +108,10 @@ jobs:
           fetch-depth: 1
 
       - name: Select full product SemVer
+        shell: bash
         env:
           REQUESTED_PRODUCT_VERSION: ${{ inputs.product_version }}
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.shell }}
         run: |
           if [[ -n "${REQUESTED_PRODUCT_VERSION:-}" ]]; then
             echo "CDIN_PRODUCT_VERSION=${REQUESTED_PRODUCT_VERSION#v}" >> "$GITHUB_ENV"
